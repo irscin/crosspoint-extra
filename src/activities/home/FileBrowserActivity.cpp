@@ -349,9 +349,13 @@ bool FileBrowserActivity::handleCustomInput() {
 
 bool FileBrowserActivity::handleButtons() {
   using Button = MappedInputManager::Button;
+  // Stepping to the sibling folder is this screen's tab move, so it follows the tab pair: the side
+  // buttons normally, the front pair with "Swap front/side buttons in menus". Hard-coded Up/Down
+  // took the side pair even when swapped, where the rows live, and no button stepped the list.
+  const Button folderPrev = MappedInputManager::tabPrevious(), folderNext = MappedInputManager::tabNext();
   if (mode == Mode::Books && basepath != "/" &&
-      (mappedInput.wasReleased(Button::Up) || mappedInput.wasReleased(Button::Down))) {
-    const int direction = mappedInput.wasReleased(Button::Down) ? 1 : -1;
+      (mappedInput.wasReleased(folderPrev) || mappedInput.wasReleased(folderNext))) {
+    const int direction = mappedInput.wasReleased(folderNext) ? 1 : -1;
     {
       RenderLock lock(*this);
       const auto next =
@@ -544,8 +548,11 @@ void FileBrowserActivity::drawFooter() {
   const bool selectingFirmwareFile = mode == Mode::PickFirmware && !files.empty() && nav.selected >= 0 &&
                                      nav.selected < listCount() && files[nav.selected].back() != '/';
   const char* confirmLabel = files.empty() ? "" : (selectingFirmwareFile ? tr(STR_SELECT) : tr(STR_OPEN));
-  const auto labels = mappedInput.mapLabels(backLabel, confirmLabel, files.empty() ? "" : tr(STR_DIR_UP),
-                                            files.empty() ? "" : tr(STR_DIR_DOWN));
+  // The front pair steps rows, or with the menu swap jumps between folders (as UiListActivity labels it).
+  const bool swapped = SETTINGS.menuButtonsSwapped;
+  const auto labels = mappedInput.mapLabels(backLabel, confirmLabel,
+                                            files.empty() ? "" : (swapped ? tr(STR_DIR_LEFT) : tr(STR_DIR_UP)),
+                                            files.empty() ? "" : (swapped ? tr(STR_DIR_RIGHT) : tr(STR_DIR_DOWN)));
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
 }
 

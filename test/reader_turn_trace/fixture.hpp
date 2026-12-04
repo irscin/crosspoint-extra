@@ -119,6 +119,7 @@ struct ReaderActivity {
   std::atomic<bool> leaving{false};
   void stayAfterDroppedExit();
   void loop();
+  virtual void sauKhiLatTrang() {}
   virtual bool latTrangThat(bool forward) {
     if (!changed) return false;
     modelPage += forward ? 1 : -1;

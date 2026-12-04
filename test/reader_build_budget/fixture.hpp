@@ -305,6 +305,7 @@ struct ReaderActivity {
   std::unique_ptr<EndMenu> endOfBookOptions = std::make_unique<EndMenu>();
   virtual ~ReaderActivity() = default;
   virtual bool latTrangThat(bool) = 0;
+  virtual void sauKhiLatTrang() {}
   virtual bool nhayChuongThat(int) { return false; }
   bool externalPageTurnAllowed() const { return true; }
   bool manualPageTurnReady() const { return true; }

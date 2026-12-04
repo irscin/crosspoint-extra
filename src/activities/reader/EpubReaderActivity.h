@@ -371,6 +371,8 @@ class EpubReaderActivity final : public ReaderActivity {
   void loop() override;
 
   bool latTrangThat(bool isForward) override;
+
+  void sauKhiLatTrang() override;
   bool skipPages(int amount) override;
   bool nhayChuongThat(int huong) override;
   bool isAtEndOfBook() const override;

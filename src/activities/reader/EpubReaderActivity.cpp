@@ -4224,6 +4224,11 @@ void EpubReaderActivity::activateMoreRow(int row) {
   if (action != MA::GO_HOME && action != MA::DELETE_CACHE && action != MA::FILE_TRANSFER) requestUpdate();
 }
 
+// A turn reads on from where a link landed (a chapter picked in the book's own contents page): the way back
+// goes, so leaving the book keeps this page instead of returning to the link. A footnote read without a turn
+// still returns to its origin. From upstream (v1.1.1).
+void EpubReaderActivity::sauKhiLatTrang() { footnoteDepth = 0; }
+
 void EpubReaderActivity::navigateToHref(const std::string& hrefStr, const bool savePosition) {
   if (!epub) return;
 

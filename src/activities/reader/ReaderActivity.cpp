@@ -429,6 +429,7 @@ bool ReaderActivity::pageTurnLocked(const bool isForward) {
   logTurnTrace("APPLIED", appliedTurnTrace, "page");
 #endif
   ++trangDaLat;
+  sauKhiLatTrang();
   return true;
 }
 

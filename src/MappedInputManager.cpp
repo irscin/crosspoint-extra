@@ -157,6 +157,7 @@ constexpr unsigned long TOUCH_HELD_OVERRIDE_WINDOW_MS = 250;
 }  // namespace
 
 bool MappedInputManager::hasTouch() const { return gpio.hasTouch(); }
+bool MappedInputManager::hasTouchPanel() const { return gpio.hasTouchPanel(); }
 
 void MappedInputManager::rememberTouchHeldTime() const {
   touchHeldOverrideValid = true;

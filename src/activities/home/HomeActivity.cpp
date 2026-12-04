@@ -533,6 +533,23 @@ void HomeActivity::activateIndex(const int index) {
 }
 
 bool HomeActivity::handleButtons() {
+  // Touch panel under the button-first look (Picco): a tap on the Recent card's cover or its title block opens
+  // the book the card shows, as Confirm does.
+  if (activeTabId == Tab::RECENT && tenorchrome::enabled() && mappedInput.hasTouchPanel()) {
+    int x = 0;
+    int y = 0;
+    const int shown = shownRecent();
+    if (shown >= 0 && mappedInput.wasScreenTapped(x, y)) {
+      const auto inside = [x, y](const int rx, const int ry, const int rw, const int rh) {
+        return rw > 0 && rh > 0 && x >= rx && x < rx + rw && y >= ry && y < ry + rh;
+      };
+      if (inside(coverRectX, coverRectY, coverRectW, coverRectH) ||
+          inside(textRectX, textRectY, textRectW, textRectH)) {
+        activateIndex(shown);
+        return true;
+      }
+    }
+  }
   // Holding the front previous button brings the card back to the most recent book.
   // Queued like every other move: the loop must not wait for the panel.
   if (activeTabId == Tab::RECENT && tenorchrome::enabled() &&

@@ -8,7 +8,8 @@ import struct
 MIN_APP_HEADROOM = 128 * 1024
 
 
-def check_image_size(image, partition_table):
+def check_image_size(image, partition_table, slot_bytes=None):
+    """slot_bytes: the app slot size of a board whose units carry their own table (X4 Pro: 0x7e0000)."""
     size = Path(image).stat().st_size
     if size == 0:
         raise ValueError("Firmware image is empty")
@@ -24,12 +25,17 @@ def check_image_size(image, partition_table):
             if entry[2:16] != b"\xff" * 14 or entry[16:] != hashlib.md5(data[:start]).digest():
                 raise ValueError("Partition table checksum mismatch")
             break
-        magic, kind, _, offset, capacity, label, _ = struct.unpack("<HBBII16sI", entry)
+        magic, kind, subtype, offset, capacity, label, _ = struct.unpack("<HBBII16sI", entry)
         if magic != 0x50AA or capacity == 0:
             raise ValueError("Invalid partition table entry")
         if kind == 0:
             name = label.split(b"\0", 1)[0].decode("ascii", errors="replace")
-            slots.append((name, offset, capacity))
+            slots.append((subtype, name, offset, slot_bytes or capacity))
+    # An image goes to an ota slot. A factory app beside them (the Picco's `safeboot` recovery) is not one it
+    # has to fit; a table with only a factory app still checks it.
+    if any(subtype != 0 for subtype, *_ in slots):
+        slots = [slot for slot in slots if slot[0] != 0]
+    slots = [slot[1:] for slot in slots]
     if not slots:
         raise ValueError("Partition table has no application slots")
     for name, offset, capacity in slots:
@@ -46,7 +52,8 @@ def check_image_size(image, partition_table):
 
 def register_check(env):
     def verify(source, target, env):
-        check_image_size(str(target[0]), env.subst("$BUILD_DIR/partitions.bin"))
+        slot = env.GetProjectOption("custom_app_slot_bytes", "")
+        check_image_size(str(target[0]), env.subst("$BUILD_DIR/partitions.bin"), int(slot, 0) if slot else None)
 
     # Register after the platform has created the BIN builder so the action stays
     # attached. A failure stops the build/upload, including after a factory merge.

@@ -5,9 +5,10 @@
 HalFrontlight HalFrontlight::instance;
 
 void HalFrontlight::begin(const uint8_t brightness, const uint8_t warmth, const bool on) {
+  // begin() runs the hardware probe that decides present(), so it must come first.
+  manager.begin();
   if (!manager.present()) return;
 
-  manager.begin();
   lastBrightness = brightness > 100 ? 100 : brightness;
   manager.setColorTemperature(warmth > 100 ? 100 : warmth);
   lit = on;

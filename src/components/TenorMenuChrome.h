@@ -12,6 +12,11 @@ constexpr int TAB_HEIGHT = 59;
 constexpr int CONTENT_TOP = TAB_TOP + TAB_HEIGHT + 16;
 inline bool enabled() { return SETTINGS.uiTheme == CrossPointSettings::TENOR_UI && !gpio.hasTouch(); }
 constexpr int STATUS_HEIGHT = 32;
+// The four button-hint cells along the bottom (portrait x, 80 px wide), in physical front-key order:
+// narrow panels (480 px) and wide ones (>= 528 px). On the Picco a tap on a cell presses its key.
+constexpr int HINT_CELL_WIDTH = 80;
+constexpr int HINT_CELL_X_NARROW[4] = {58, 146, 254, 342};
+constexpr int HINT_CELL_X_WIDE[4] = {65, 157, 291, 383};
 constexpr int STATUS_TEXT_LANE = 24;
 constexpr int STATUS_ICON_TOP_OFFSET = 5;
 constexpr int STATUS_LARGE_TEXT_SHIFT = 10;

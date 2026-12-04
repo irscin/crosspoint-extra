@@ -87,6 +87,7 @@
 #include "activities/settings/SdFirmwareUpdateActivity.h"
 #include "activities/settings/SettingsActivity.h"
 #include "activities/settings/StatusBarSettingsActivity.h"
+#include "components/TenorMenuChrome.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "UIFontTiers.h"
@@ -324,6 +325,54 @@ void restartToHomeAfterStorageHandoff() {
   delay(50);
   handoffUsbOtgToSerialJtag();
   ESP.restart();
+}
+
+#if FREEINK_DEVICE_PICCO
+// The Picco has no front keys: outside the reader, a touch on one of the four button-hint cells along the bottom
+// presses that physical key (Back, Confirm, Left, Right), so the X4 interface runs unchanged. It acts on
+// touch-down and swallows the rest of the contact, so the screen never sees it as a tap.
+static void handleScreenKeyBar() {
+  if (!gpio.hasTouchPanel() || activityManager.isForegroundReaderActivity()) return;
+  float nx = 0.0f;
+  float ny = 0.0f;
+  if (!gpio.wasTouchDown(nx, ny)) return;
+  // The hints are drawn in portrait whatever the reading orientation; map the touch the way
+  // GfxRenderer::tapToLogical does for Portrait, without touching the renderer the render task is using.
+  const int panelW = BoardConfig::ACTIVE.displayWidth;   // native landscape width
+  const int panelH = BoardConfig::ACTIVE.displayHeight;  // = portrait width
+  const int x = panelH - 1 - std::clamp(static_cast<int>(ny * panelH), 0, panelH - 1);
+  const int y = std::clamp(static_cast<int>(nx * panelW), 0, panelW - 1);
+  const int height = panelW;
+  const int* cells = panelH >= 528 ? tenorchrome::HINT_CELL_X_WIDE : tenorchrome::HINT_CELL_X_NARROW;
+  // A finger-sized band: a little taller than the 40 px hint row.
+  constexpr int BAND_HEIGHT = 56;
+  if (y < height - BAND_HEIGHT) return;
+  constexpr uint8_t KEYS[4] = {HalGPIO::BTN_BACK, HalGPIO::BTN_CONFIRM, HalGPIO::BTN_LEFT, HalGPIO::BTN_RIGHT};
+  for (int i = 0; i < 4; ++i) {
+    // Each cell widened by a few px either side, still clear of the battery and clock corners.
+    if (x < cells[i] - 4 || x >= cells[i] + tenorchrome::HINT_CELL_WIDTH + 4) continue;
+    gpio.suppressTouchContact();
+    constexpr uint16_t PRESS_HOLD_MS = 60;  // two 10 ms samples agree; short of any hold action
+    gpio.injectPresses(KEYS[i], PRESS_HOLD_MS, 1, 0);
+    return;
+  }
+}
+#endif
+
+// The Picco's slide switch owns the frontlight, as on stock: its position is applied at boot and on each change.
+void handleSlideSwitch() {
+  static int appliedOn = -1;
+  if (!gpio.hasToggleSwitch()) return;
+  // Compare the position, not the change edge: transfer loops poll input and clear the edge before this runs.
+  const bool on = gpio.isToggleSwitchOn();
+  if (appliedOn == static_cast<int>(on)) return;
+  appliedOn = on;
+  if (!Frontlight.present() || Frontlight.isOn() == on) return;
+  Frontlight.setOn(on);
+  SETTINGS.frontlightOn = on ? 1 : 0;
+  SETTINGS.saveToFile();
+  activityManager.requestUpdate();
+  LOG_INF("SWITCH", "Slide switch %s", on ? "on" : "off");
 }
 
 bool handleX4ProFrontlightDoubleClick() {
@@ -653,7 +702,8 @@ void setup() {
   const auto recoveryButton = (BoardConfig::isX4Pro() || BoardConfig::isX4Classic()) ? MappedInputManager::Button::Down
                                                                                      : MappedInputManager::Button::Up;
   const bool recoveryFirmwareMode = wakeupReason == HalGPIO::WakeupReason::PowerButton && !BoardConfig::isPaperMono() &&
-                                    gpio.isPressed(HalGPIO::BTN_POWER) && mappedInputManager.isPressed(recoveryButton);
+                                    gpio.isPressed(HalGPIO::BTN_POWER) && !BoardConfig::isPicco() &&
+                                    mappedInputManager.isPressed(recoveryButton);  // Picco: one app slot
 
   halTiltSensor.begin();
   halClock.begin();
@@ -724,7 +774,9 @@ void setup() {
       // With Short Power Button Press = Sleep, a single click wakes on any
       // device, X3 included, so the tap that locks also unlocks; otherwise the
       // button must still be held (ghost-wake debounce).
-      if (!CrossPointSettings::acceptPowerWake(SETTINGS.shortPwrBtn, wakeHoldVerified)) {
+      // Picco: plugging in USB pulses the wake line; power on, as stock does.
+      if (!CrossPointSettings::acceptPowerWake(SETTINGS.shortPwrBtn, wakeHoldVerified) &&
+          !(FREEINK_DEVICE_PICCO && gpio.isUsbConnected())) {
         LOG_DBG("MAIN", "Power-button wake not held through verification, sleeping");
         halTiltSensor.deepSleep();
         Storage.prepareForDeepSleep();
@@ -735,7 +787,8 @@ void setup() {
     case HalGPIO::WakeupReason::AfterUSBPower:
       // Most devices return to sleep after a USB-powered cold boot.
       LOG_DBG("MAIN", "Wakeup reason: After USB Power");
-#if FREEINK_DEVICE_X4PRO || FREEINK_DEVICE_X4CLASSIC || FREEINK_DEVICE_PAPERMONO || FREEINK_DEVICE_EEGO_A4
+#if FREEINK_DEVICE_X4PRO || FREEINK_DEVICE_X4CLASSIC || FREEINK_DEVICE_PAPERMONO || FREEINK_DEVICE_EEGO_A4 || \
+    FREEINK_DEVICE_PICCO  // the Picco also needs native USB after a USB-powered boot
       // X4 Pro must stay awake so USB Serial/JTAG remains available after leaving
       // USB Drive and reconnecting the cable. Paper Mono has no armable GPIO wake
       // (its button is behind the PMIC). EEGO A4's post-flash reset reads as
@@ -1153,6 +1206,9 @@ void loop() {
 
   gpio.setSharedConfirmPowerShortPressEmitsPower(SETTINGS.shortPwrBtn == CrossPointSettings::SHORT_PWRBTN::SLEEP);
   mappedInputManager.update();
+#if FREEINK_DEVICE_PICCO
+  handleScreenKeyBar();
+#endif
 #ifndef SIMULATOR
   // The render task draws the gauge reading polled here (at most every 1.5 s).
   powerManager.pollGauge();
@@ -1413,6 +1469,8 @@ void loop() {
     activityManager.goToReader(APP_STATE.openEpubPath);
   }
 #endif
+
+  handleSlideSwitch();
 
   renderer.setFadingFix(SETTINGS.fadingFix);
 

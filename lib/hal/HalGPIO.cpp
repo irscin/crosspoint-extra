@@ -351,6 +351,10 @@ void HalGPIO::sampleButtonAdc(InputManager::ButtonAdcSample& first, InputManager
   }
 }
 
+void HalGPIO::prepareForDeepSleep() {
+  if (!inputMgr.prepareForDeepSleep()) LOG_ERR("GPIO", "Failed to put touch controller to sleep");
+}
+
 bool HalGPIO::isPressed(uint8_t buttonIndex) const {
   if (!sampleTimer) return inputMgr.isPressed(buttonIndex);
   portENTER_CRITICAL(&edgeLock);
@@ -406,9 +410,17 @@ unsigned long HalGPIO::getPowerButtonHeldTime() const {
   return held;
 }
 
-bool HalGPIO::hasTouch() const { return inputMgr.hasTouch(); }
+// The Picco runs the button-first (X4) interface over its touch panel: its screen keys stand in for the X4's front
+// keys (handleScreenKeyBar), so the UI treats it as a button board.
+bool HalGPIO::hasTouch() const { return inputMgr.hasTouch() && !BoardConfig::isPicco(); }
+
+bool HalGPIO::hasTouchPanel() const { return inputMgr.hasTouch(); }
 
 bool HalGPIO::hasHomeKey() const { return BoardConfig::hasHomeKey(); }
+
+bool HalGPIO::hasToggleSwitch() const { return inputMgr.hasToggleSwitch(); }
+
+bool HalGPIO::isToggleSwitchOn() const { return inputMgr.isToggleSwitchOn(); }
 
 bool HalGPIO::wasHomeKeyTapped() const { return inputMgr.wasHomeKeyTapped(); }
 
@@ -499,9 +511,12 @@ bool HalGPIO::isUsbConnected() const {
   // divider): infer external power from charging state instead. BatteryMonitor
   // picks the board's best source - charger IC status, gauge Current() sign, or
   // a /STAT pin - and reports false on boards with no battery telemetry at all.
-  // Caveat: charge termination at 100% reads as "not connected".
+  // A charger IC that reports its input rail (the Picco's SGM41562) answers directly; otherwise infer from
+  // charging state, where charge termination at 100% reads as "not connected".
   static const BatteryMonitor battery;
-  return battery.isCharging();
+  bool known = false;
+  const bool present = battery.isExternalPowerPresent(&known);
+  return known ? present : battery.isCharging();
 }
 
 bool HalGPIO::coldBootImpliesPowerButton() const {

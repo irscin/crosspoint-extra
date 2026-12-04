@@ -119,7 +119,11 @@ void SettingsActivity::rebuildSettingsLists() {
     const int tab = deviceSettingsTab(setting);
     if (tab >= 0) ++rowCounts[tab];
   }
-  for (const auto& row : DONG_HANH_DONG) ++rowCounts[static_cast<int>(settingstabs::nhaCua(row.viec))];
+  for (const auto& row : DONG_HANH_DONG)
+    // The Picco has one app slot (partitions_picco.csv): it can update itself by neither route.
+    if (!(BoardConfig::isPicco() &&
+          (row.viec == SettingAction::CheckForUpdates || row.viec == SettingAction::SdFirmwareUpdate)))
+      ++rowCounts[static_cast<int>(settingstabs::nhaCua(row.viec))];
   if (!BoardConfig::hasTouch()) ++rowCounts[static_cast<int>(settingstabs::Tab::CONTROLS)];
   if (keyboard_layouts::COUNT > 1) ++rowCounts[static_cast<int>(settingstabs::Tab::KEYBOARD)];
   ++rowCounts[static_cast<int>(settingstabs::Tab::SYSTEM)];
@@ -151,6 +155,10 @@ void SettingsActivity::rebuildSettingsLists() {
                             SettingInfo::Action(StrId::STR_REMAP_FRONT_BUTTONS, SettingAction::RemapFrontButtons));
   }
   for (const auto& dong : DONG_HANH_DONG) {
+    // The Picco has one app slot: no self-update rows.
+    if (BoardConfig::isPicco() &&
+        (dong.viec == SettingAction::CheckForUpdates || dong.viec == SettingAction::SdFirmwareUpdate))
+      continue;
     danhSachCuaThe(settingstabs::nhaCua(dong.viec)).push_back(SettingInfo::Action(dong.nhan, dong.viec));
   }
   // One layout leaves nothing to pick, so the row would be a dead press.

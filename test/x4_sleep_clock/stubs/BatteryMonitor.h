@@ -15,4 +15,10 @@ struct BatteryMonitor {
   bool readPercentageChecked(uint16_t& value) const { readMillivolts(); value = 80; return true; }
   uint16_t readPercentage() const { readMillivolts(); return 80; }
   bool isCharging() const { return false; }
+  // No charger IC that reports its input rail and no detect pin: the answer is "no opinion".
+  bool isExternalPowerPresent(bool* known = nullptr) const {
+    if (known) *known = false;
+    return false;
+  }
+  static bool configureCharger() { return false; }  // boards with a configurable charger only
 };

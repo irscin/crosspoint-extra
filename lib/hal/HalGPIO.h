@@ -88,6 +88,8 @@ class HalGPIO {
 
   // Button input methods
   void update();
+  // Put the touch controller to sleep before deep sleep (Picco TMA525C).
+  void prepareForDeepSleep();
   bool isPressed(uint8_t buttonIndex) const;
   bool wasPressed(uint8_t buttonIndex) const;
   bool wasAnyPressed() const;
@@ -105,10 +107,16 @@ class HalGPIO {
   // The button sample timer skips its tick while this converts the ladder.
   void sampleButtonAdc(InputManager::ButtonAdcSample& first, InputManager::ButtonAdcSample& second);
 #endif
+  // A touch-first interface (touch layouts, no button hints). False on the Picco, which runs the X4 interface.
   bool hasTouch() const;
+  // A touch panel is fitted, whichever interface runs over it.
+  bool hasTouchPanel() const;
   // Capacitive Home key reported by the touch controller (X4 Pro). The tap
   // event fires on release and excludes a long hold.
   bool hasHomeKey() const;
+  // Two-position slide switch (Picco): its debounced position.
+  bool hasToggleSwitch() const;
+  bool isToggleSwitchOn() const;
   bool wasHomeKeyTapped() const;
   bool wasHomeKeyLongPressed() const;
   bool wasTouchTap(float& nx, float& ny) const;

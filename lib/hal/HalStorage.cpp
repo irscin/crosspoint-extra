@@ -99,6 +99,15 @@ void HalStorage::endUsbDrive() {
 #endif
 }
 
+bool HalStorage::usbDriveHostSuspended() const {
+#if FREEINK_CAP_USB_MSC
+  StorageLock lock;
+  return usbMassStorage.hostSuspended();
+#else
+  return false;
+#endif
+}
+
 UsbDriveState HalStorage::usbDriveState() const {
 #if FREEINK_CAP_USB_MSC
   StorageLock lock;

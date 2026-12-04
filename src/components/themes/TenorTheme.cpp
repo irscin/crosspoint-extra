@@ -25,14 +25,13 @@ void TenorTheme::drawButtonHints(GfxRenderer& renderer, const char* btn1, const 
   renderer.setOrientation(GfxRenderer::Orientation::Portrait);
 
   const int pageHeight = renderer.getScreenHeight();
-  constexpr int buttonWidth = 80;
+  constexpr int buttonWidth = tenorchrome::HINT_CELL_WIDTH;
   const int buttonHeight = UITheme::getInstance().getMetrics().buttonHintsHeight;
   const int buttonY = UITheme::getInstance().getMetrics().buttonHintsHeight;  // cach day man
   constexpr int textYOffset = 4;                                   // chu nam cao hon Lyra mot chut, chua cho vach
   constexpr int vachCao = 3;                                       // vach xam duoi nhan
-  constexpr int narrowButtonPositions[] = {58, 146, 254, 342};
-  constexpr int wideButtonPositions[] = {65, 157, 291, 383};
-  const int* buttonPositions = renderer.getScreenWidth() >= 528 ? wideButtonPositions : narrowButtonPositions;
+  const int* buttonPositions =
+      renderer.getScreenWidth() >= 528 ? tenorchrome::HINT_CELL_X_WIDE : tenorchrome::HINT_CELL_X_NARROW;
   const char* labels[] = {btn1, btn2, btn3, btn4};
   const bool grayscale = renderer.getRenderMode() != GfxRenderer::BW && renderer.grayPlanesAreAbsolute();
   const bool lon = SETTINGS.globalStatusBarLarge();

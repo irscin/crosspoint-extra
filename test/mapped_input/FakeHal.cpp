@@ -47,6 +47,7 @@ bool HalGPIO::wasAnyReleased() const {
 }
 unsigned long HalGPIO::getHeldTime() const { return faketest::heldMs; }
 bool HalGPIO::hasTouch() const { return faketest::touch; }
+bool HalGPIO::hasTouchPanel() const { return faketest::touch; }
 bool HalGPIO::hasHomeKey() const { return faketest::homeKey; }
 bool HalGPIO::wasHomeKeyTapped() const { return false; }
 bool HalGPIO::wasHomeKeyLongPressed() const { return false; }

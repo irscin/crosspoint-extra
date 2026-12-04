@@ -6,6 +6,7 @@
 
 #include "FileTransferState.h"
 #include "MappedInputManager.h"
+#include "SdCardFontSystem.h"
 #include "SilentRestart.h"
 #include "components/UITheme.h"
 
@@ -56,6 +57,21 @@ void UsbDriveActivity::loop() {
       state = nextState;
       requestUpdate();
     }
+  }
+
+  // A battery-powered USB device may stay mounted after cable removal: the bus only goes quiet (suspended).
+  // End a session that stays suspended; host sleep intentionally gets the same policy (from upstream).
+  if (state == State::Connected && Storage.usbDriveHostSuspended()) {
+    if (!hostSuspendPending) {
+      hostSuspendPending = true;
+      hostSuspendStartedAt = millis();
+    } else if (millis() - hostSuspendStartedAt >= HOST_SUSPEND_TIMEOUT_MS) {
+      LOG_INF("USB", "USB Drive host suspend timed out; ending session");
+      restartToHome();
+      return;
+    }
+  } else {
+    hostSuspendPending = false;
   }
 
   if (state == State::WaitingForHost && millis() - hostWaitStartedAt >= HOST_WAIT_TIMEOUT_MS) {
@@ -181,6 +197,8 @@ void UsbDriveActivity::buildDriveScreen(UiScreen& screen) const {
 void UsbDriveActivity::restartToHome() {
   if (restartRequested) return;
   restartRequested = true;
+  // The host may have added or removed fonts: the font catalog kept across the soft restart is stale.
+  sdFontSystem.markRegistryDirty();
   Storage.endUsbDrive();
   delay(20);
   restartToHomeAfterStorageHandoff();

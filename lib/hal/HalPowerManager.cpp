@@ -11,6 +11,10 @@
 
 #include "HalGPIO.h"
 
+#if FREEINK_DEVICE_PICCO
+#include <HalFrontlight.h>
+#endif
+
 #if FREEINK_DEVICE_PAPERMONO
 #include <M5Pm1.h>
 #endif
@@ -104,6 +108,11 @@ void HalPowerManager::setPowerSaving(bool enabled) {
 }
 
 void HalPowerManager::startDeepSleep([[maybe_unused]] HalGPIO& gpio, [[maybe_unused]] const bool preserveClock) const {
+#if FREEINK_DEVICE_PICCO
+  // The frontlight driver and touch share I2C: light off before touch releases the bus (TMA525C sleeps too).
+  Frontlight.setOn(false);
+  gpio.prepareForDeepSleep();
+#endif
 #ifdef ENABLE_SERIAL_LOG
   // Tear down HWCDC so the host sees a clean disconnect and the peripheral
   // doesn't hold power domains that interfere with USB-powered GPIO wake.

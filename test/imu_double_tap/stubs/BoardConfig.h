@@ -7,7 +7,7 @@
 
 namespace BoardConfig {
 enum class RtcType : uint8_t { None, Pcf8563, Ds3231 };
-enum class ImuType : uint8_t { None, Lsm6ds3, Qmi8658 };
+enum class ImuType : uint8_t { None, Lsm6ds3, Qmi8658, Sc7a20h };
 struct SensorsConfig {
   int8_t i2cSda;
   int8_t i2cScl;
@@ -18,6 +18,10 @@ struct SensorsConfig {
   uint8_t i2cBus = 0;
   RtcType rtcType = RtcType::None;
   ImuType imuType = ImuType::None;
+  // Mount correction (upstream): the X3's QMI8658 is mounted in the board frame, no change.
+  bool imuSwapXY = false;
+  bool imuFlipX = false;
+  bool imuFlipY = false;
 };
 struct Board {
   SensorsConfig sensors;

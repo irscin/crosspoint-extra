@@ -271,6 +271,12 @@ std::string PluginCatalogActivity::substituted(std::string tpl, const Item* item
     substituteAll(tpl, "{title}", item->title);
     substituteAll(tpl, "{author}", item->author);
     substituteAll(tpl, "{url}", item->url);
+    // Percent-encoded variants for query strings (CrossPoint 2.x manifests,
+    // e.g. Articles for Instapaper: "...?title={title_enc}&url={url_enc}").
+    substituteAll(tpl, "{id_enc}", urlEncodeQuery(item->id));
+    substituteAll(tpl, "{title_enc}", urlEncodeQuery(item->title));
+    substituteAll(tpl, "{author_enc}", urlEncodeQuery(item->author));
+    substituteAll(tpl, "{url_enc}", urlEncodeQuery(item->url));
   }
   return tpl;
 }
@@ -860,6 +866,13 @@ HttpDownloader::DownloadError PluginCatalogActivity::downloadBook(const Item& it
                         fileHeaders);
   };
   session.reset();  // free browse TLS before the large file GET
+  {
+    // Host only: query strings can carry titles, and some services put keys there.
+    const size_t hostStart = fileUrl.find("://");
+    const size_t from = hostStart == std::string::npos ? 0 : hostStart + 3;
+    const size_t hostEnd = fileUrl.find_first_of("/?#", from);
+    LOG_INF("PCAT", "Download from %s (%zu chars)", fileUrl.substr(0, hostEnd).c_str(), fileUrl.size());
+  }
   auto result = fetchFile();
   // The direct GET carries the catalog's token templates (never a pre-signed
   // url_path target): an expired password-grant token gets one mint-and-retry.

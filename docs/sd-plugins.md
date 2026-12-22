@@ -125,6 +125,7 @@ Every string field is a template. Available substitutions:
 | `{page}` | current 1-based page | browse |
 | `{limit}` | `page_size + 1` (the extra row detects "more pages") | browse |
 | `{id}` `{title}` `{author}` `{url}` | fields of the selected item | download, sidecar |
+| `{id_enc}` `{title_enc}` `{author_enc}` `{url_enc}` | the same fields, percent-encoded for query strings | download, sidecar |
 | `{md5}` | MD5 hex of the destination file path | sidecar |
 | `{dest}` | sanitized on-SD path of the downloaded file | sidecar |
 | `{device_code}` | from the auth request response | auth poll |

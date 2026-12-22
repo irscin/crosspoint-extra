@@ -160,8 +160,14 @@ HttpDownloader::DownloadError runGetWolf(const std::string& startUrl, const std:
   for (int hop = 0; hop <= MAX_REDIRECTS; ++hop) {
     if (sink.poll()) return HttpDownloader::ABORTED;
     freeink::http_url::Parts parsed;
-    if (!freeink::http_url::parse(url, parsed)) return HttpDownloader::HTTP_ERROR;
-    if (parsed.tls && time(nullptr) < 1735689600 && !halClock.syncFromNTP()) return HttpDownloader::HTTP_ERROR;
+    if (!freeink::http_url::parse(url, parsed)) {
+      LOG_ERR("HTTP", "unparsable URL (%zu chars)", url.size());
+      return HttpDownloader::HTTP_ERROR;
+    }
+    if (parsed.tls && time(nullptr) < 1735689600 && !halClock.syncFromNTP()) {
+      LOG_ERR("HTTP", "clock not set; TLS refused");
+      return HttpDownloader::HTTP_ERROR;
+    }
     if (sink.poll()) return HttpDownloader::ABORTED;
     freeink::SecureHttpClient http;
     http.setTimeout(rootCA ? 10000 : HTTP_TIMEOUT_MS);
@@ -207,7 +213,10 @@ HttpDownloader::DownloadError runGetWolf(const std::string& startUrl, const std:
       return HttpDownloader::HTTP_ERROR;
     }
     if (isRedirect(status)) {
-      if (!allowRedirects) return HttpDownloader::HTTP_ERROR;
+      if (!allowRedirects) {
+        LOG_ERR("HTTP", "redirect %d not allowed", status);
+        return HttpDownloader::HTTP_ERROR;
+      }
       const std::string location = http.getHeader("location");
       std::string nextUrl;
       if (!resolveRedirectUrl(url, location, nextUrl) ||
@@ -512,6 +521,7 @@ HttpDownloader::DownloadError HttpDownloader::downloadToFile(const std::string& 
   const bool synced = result == OK && file.sync();
   const bool closed = file.close();
   if (result != OK || !synced || !closed || sink.downloaded == 0) {
+    if (result == OK) LOG_ERR("HTTP", "status %d, %zu bytes, synced=%d closed=%d", sink.status, sink.downloaded, synced, closed);
     Storage.remove(staging.c_str());
     return result != OK ? result : (!synced || !closed ? FILE_ERROR : HTTP_ERROR);
   }
@@ -523,6 +533,7 @@ HttpDownloader::DownloadError HttpDownloader::downloadToFile(const std::string& 
     const bool valid = zip.open() && zip.getInflatedFileSize("META-INF/container.xml", &containerSize) && containerSize > 0;
     zip.close();
     if (!valid) {
+      LOG_ERR("HTTP", "not an EPUB (%zu bytes)", sink.downloaded);
       Storage.remove(staging.c_str());
       return FILE_ERROR;
     }

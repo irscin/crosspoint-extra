@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -12,6 +13,9 @@
 // writing the file back.
 //
 //   {"version":1,"items":[{"id":"a1","title":"Write report","note":"","done":false}]}
+//
+// A done item may also carry "doneAt" (Unix seconds, when it was checked on the device), so Web
+// sync (util/WebTaskSync.h) can tell a check-off from a later edit on the phone.
 class PrioritiesStore {
  public:
   static constexpr size_t CAPACITY = 40;
@@ -22,6 +26,7 @@ class PrioritiesStore {
   struct Item {
     std::string id, title, note;
     bool done = false;
+    uint32_t doneAt = 0;  // 0: unknown (clock not set) or not done
   };
 
   // Re-read the file; a missing or unreadable file leaves an empty list.
@@ -31,6 +36,7 @@ class PrioritiesStore {
   uint32_t revision() const { return revisionCounter; }
   void tally(int& active, int& done) const;
   // Flip one item and persist; reverts the flip and returns false if the write fails.
+  // Checking an item stamps doneAt with the current time when the clock is set.
   bool setDone(size_t index, bool done);
 
   // Edits made by the phone (BLE task sync). Each persists and rolls back on a failed write.

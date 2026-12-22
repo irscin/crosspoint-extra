@@ -4,7 +4,11 @@
 // skips the boot splash and routes straight to a destination. Used to clear
 // heap fragmentation accumulated during a wifi session.
 
-void silentRestart();          // home screen
+enum class HomeMenuItem;  // activities/ActivityManager.h
+
+void silentRestart();          // home screen, on the tab Home was showing
+// Home screen on a given tab: for screens that replaced Home, so there is no tab to remember.
+void silentRestartToHome(HomeMenuItem tab);
 void silentRestartToReader();  // currently-open EPUB (APP_STATE.openEpubPath)
 
 // Reboots immediately after an activity releases exclusive raw storage. The

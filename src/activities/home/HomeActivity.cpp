@@ -254,6 +254,13 @@ constexpr int PHONE_SYNC_ROWS = 1;
 #else
 constexpr int PHONE_SYNC_ROWS = 0;
 #endif
+// "Web sync" (Google Tasks over Wi-Fi) sits above "Phone sync"; X4 builds only for now.
+#if defined(FREEINK_CAP_WEB_TASKS) && FREEINK_CAP_WEB_TASKS
+constexpr int WEB_SYNC_ROWS = 1;
+#else
+constexpr int WEB_SYNC_ROWS = 0;
+#endif
+constexpr int SYNC_ROWS = PHONE_SYNC_ROWS + WEB_SYNC_ROWS;
 }  // namespace
 
 void HomeActivity::openPhoneSync() {
@@ -356,6 +363,7 @@ void HomeActivity::rebuildRows() {
       break;
     case Tab::PRIORITIES:
       PRIORITIES_STORE.load();
+      if (WEB_SYNC_ROWS) rowLabels.emplace_back(tr(STR_WEB_SYNC));
       if (PHONE_SYNC_ROWS) rowLabels.emplace_back(tr(STR_PHONE_SYNC));
       for (const auto& item : PRIORITIES_STORE.items()) rowLabels.push_back(item.title);
       break;
@@ -400,8 +408,8 @@ void HomeActivity::rebuildRows() {
     fui::ListItem item;
     item.label = rowLabels[i].c_str();
     if (activeTabId == Tab::FAVORITES) item.value = favoriteValues[i].c_str();
-    if (activeTabId == Tab::PRIORITIES && i >= static_cast<size_t>(PHONE_SYNC_ROWS)) {
-      const bool done = PRIORITIES_STORE.items()[i - PHONE_SYNC_ROWS].done;
+    if (activeTabId == Tab::PRIORITIES && i >= static_cast<size_t>(SYNC_ROWS)) {
+      const bool done = PRIORITIES_STORE.items()[i - SYNC_ROWS].done;
       const bool large = SETTINGS.uiTheme == CrossPointSettings::TENOR_UI;
       item.icon = fui::bitmapFromIcon(done ? (large ? icon_checkbox_on_32 : icon_checkbox_on_24)
                                            : (large ? icon_checkbox_off_32 : icon_checkbox_off_24));
@@ -461,11 +469,16 @@ void HomeActivity::activateIndex(const int index) {
       return;
     }
     case Tab::PRIORITIES: {
-      if (index < PHONE_SYNC_ROWS) {
+      if (index < WEB_SYNC_ROWS) {
+        freeCoverBuffer();
+        activityManager.goToWebTaskSync();
+        return;
+      }
+      if (index < SYNC_ROWS) {
         openPhoneSync();
         return;
       }
-      const auto i = static_cast<size_t>(index - PHONE_SYNC_ROWS);
+      const auto i = static_cast<size_t>(index - SYNC_ROWS);
       {
         RenderLock lock(*this);
         // Done state is the only thing the device edits; a failed write reverts it.

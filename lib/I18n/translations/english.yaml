@@ -926,3 +926,25 @@ STR_PHONE_SYNC_RESUME_HINT: "Press Select to turn Bluetooth on"
 STR_PHONE_SYNC_CODE: "Code for the app"
 
 STR_PHONE_SYNC_UNAVAILABLE: "Phone sync is not available"
+
+STR_WEB_SYNC: "Web sync"
+
+STR_WEB_SYNC_CONNECTING: "Connecting to Wi-Fi..."
+
+STR_WEB_SYNC_SYNCING: "Syncing with Google Tasks..."
+
+STR_WEB_SYNC_DONE_FORMAT: "Synced %d tasks"
+
+STR_WEB_SYNC_APPLIED_FORMAT: "%d completed on Google"
+
+STR_WEB_SYNC_SKIPPED_FORMAT: "%d kept open (changed on the phone)"
+
+STR_WEB_SYNC_NO_CONFIG: "Put web-tasks.json in /.crosspoint/"
+
+STR_WEB_SYNC_NETWORK_FAILED: "Could not reach the sync script"
+
+STR_WEB_SYNC_BAD_REPLY: "Unexpected reply: check the script deployment"
+
+STR_WEB_SYNC_SCRIPT_ERROR: "The sync script reported an error"
+
+STR_WEB_SYNC_SAVE_FAILED: "Could not save the list"

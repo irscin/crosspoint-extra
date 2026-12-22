@@ -110,6 +110,9 @@ class ActivityManager {
   // presetMode (a NetworkMode value) skips the mode picker; -1 shows it.
   void goToFileTransfer(int presetMode = -1);
   void goToUsbDrive();
+  // Web sync of the To-do list (FREEINK_CAP_WEB_TASKS). Replaces Home like the other Wi-Fi
+  // screens, so its memory is free for TLS.
+  void goToWebTaskSync();
   // theBanDau: the mo san cua man Cai dat. Man chinh bay cac nhom thanh dong nen no
   // goi thang vao dung the, khoi bat nguoi ta nhay the lai tu dau.
   void goToSettings(int theBanDau = 0);

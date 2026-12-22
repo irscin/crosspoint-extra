@@ -54,6 +54,28 @@ TEST(PrioritiesStore, SetDonePersistsAndRoundTrips) {
   EXPECT_TRUE(reloaded.items()[0].done);
 }
 
+TEST(PrioritiesStore, SetDoneStampsCheckTimeAndClearsItOnUncheck) {
+  PrioritiesStore store;
+  ASSERT_TRUE(store.parse(R"({"items":[{"id":"a","title":"One"}]})"));
+  ASSERT_TRUE(store.setDone(0, true));
+  const uint32_t stamped = store.items()[0].doneAt;
+  EXPECT_GT(stamped, 1704067200u);  // the host clock is set
+  PrioritiesStore reloaded;
+  ASSERT_TRUE(reloaded.parse(Storage.file));
+  EXPECT_EQ(reloaded.items()[0].doneAt, stamped);
+  ASSERT_TRUE(store.setDone(0, false));
+  EXPECT_EQ(store.items()[0].doneAt, 0u);
+  EXPECT_EQ(Storage.file.find("doneAt"), std::string::npos);
+}
+
+TEST(PrioritiesStore, DoneAtIgnoredOnOpenItems) {
+  PrioritiesStore store;
+  ASSERT_TRUE(store.parse(R"({"items":[{"id":"a","title":"One","done":false,"doneAt":5},
+    {"id":"b","title":"Two","done":true,"doneAt":1765800000}]})"));
+  EXPECT_EQ(store.items()[0].doneAt, 0u);
+  EXPECT_EQ(store.items()[1].doneAt, 1765800000u);
+}
+
 TEST(PrioritiesStore, SetDoneRevertsWhenWriteFails) {
   PrioritiesStore store;
   ASSERT_TRUE(store.parse(R"({"items":[{"id":"a","title":"One"}]})"));

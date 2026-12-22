@@ -67,6 +67,7 @@
 #include "ReadingStatsStore.h"
 #include "RecentBooksStore.h"
 #include "SdCardFontSystem.h"
+#include "SilentRestart.h"
 #include "activities/Activity.h"
 #include "activities/ActivityManager.h"
 #include "activities/home/BookStatsActivity.h"
@@ -276,7 +277,9 @@ static bool finishWifiSessionWithoutRestart() {
 }
 #endif
 
-void silentRestart() {
+void silentRestart() { silentRestartToHome(activityManager.homeMenuOrigin()); }
+
+void silentRestartToHome(const HomeMenuItem tab) {
   if (deepSleepInProgress) return;  // sleeping supersedes the heap-defrag reboot
 #if FREEINK_CAP_TOUCH
   if (finishWifiSessionWithoutRestart()) return;
@@ -290,7 +293,7 @@ void silentRestart() {
   }
 #endif
   silentRebootTarget = SILENT_REBOOT_TARGET_HOME;
-  silentRebootHomeMenu = static_cast<uint32_t>(activityManager.homeMenuOrigin());
+  silentRebootHomeMenu = static_cast<uint32_t>(tab);
   silentRebootMagic = SILENT_REBOOT_MAGIC;
   LOG_DBG("MAIN", "Silent restart (target=home)");
   // E-ink retains the previous frame until Home's first paint lands (~2-3s).
@@ -660,7 +663,7 @@ void setup() {
   const uint32_t snapshotTarget =
       (isSilentReboot && silentRebootTarget <= SILENT_REBOOT_TARGET_READER) ? silentRebootTarget : 0;
   const HomeMenuItem snapshotHomeMenu =
-      isSilentReboot && silentRebootHomeMenu <= static_cast<uint32_t>(HomeMenuItem::FAVORITES_TAB)
+      isSilentReboot && silentRebootHomeMenu <= static_cast<uint32_t>(HomeMenuItem::PRIORITIES_TAB)
           ? static_cast<HomeMenuItem>(silentRebootHomeMenu)
           : HomeMenuItem::NONE;
   silentRebootMagic = 0;

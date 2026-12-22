@@ -897,3 +897,25 @@ STR_PHONE_SYNC_RESUME_HINT: "按选择键开启蓝牙"
 STR_PHONE_SYNC_CODE: "配对码"
 
 STR_PHONE_SYNC_UNAVAILABLE: "无法使用手机同步"
+
+STR_WEB_SYNC: "网络同步"
+
+STR_WEB_SYNC_CONNECTING: "正在连接 Wi-Fi..."
+
+STR_WEB_SYNC_SYNCING: "正在同步任务..."
+
+STR_WEB_SYNC_DONE_FORMAT: "已同步 %d 项任务"
+
+STR_WEB_SYNC_APPLIED_FORMAT: "%d 项已在网上完成"
+
+STR_WEB_SYNC_SKIPPED_FORMAT: "%d 项未完成（手机上已更改）"
+
+STR_WEB_SYNC_NO_CONFIG: "请在 /.crosspoint/ 中放入配置文件"
+
+STR_WEB_SYNC_NETWORK_FAILED: "无法连接同步脚本"
+
+STR_WEB_SYNC_BAD_REPLY: "回复无效：请检查脚本设置"
+
+STR_WEB_SYNC_SCRIPT_ERROR: "同步脚本报告错误"
+
+STR_WEB_SYNC_SAVE_FAILED: "无法保存列表"

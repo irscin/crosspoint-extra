@@ -21,6 +21,7 @@
 #include "home/FileBrowserActivity.h"
 #include "home/HomeActivity.h"
 #include "home/RecentBooksActivity.h"
+#include "home/WebTaskSyncActivity.h"
 #include "network/CrossPointWebServerActivity.h"
 #include "network/UsbDriveActivity.h"
 #include "plugins/PluginCatalogActivity.h"
@@ -420,6 +421,10 @@ void ActivityManager::goToFileTransfer(const int presetMode) {
   std::string book = isReaderActivity() ? APP_STATE.openEpubPath : std::string();
   replaceActivity(
       std::make_unique<CrossPointWebServerActivity>(renderer, mappedInput, std::move(book), presetMode));
+}
+
+void ActivityManager::goToWebTaskSync() {
+  replaceActivity(makeUniqueNoThrow<WebTaskSyncActivity>(renderer, mappedInput));
 }
 
 void ActivityManager::goToUsbDrive() {

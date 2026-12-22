@@ -5,12 +5,21 @@
 #include <Logging.h>
 
 #include <algorithm>
+#include <ctime>
 
 PrioritiesStore PRIORITIES_STORE;
 
 namespace {
 constexpr const char* PATH = "/.crosspoint/priorities.json";
 constexpr size_t MAX_FILE_BYTES = 16 * 1024;
+
+// Before 2024 the clock was never set (no NTP or RTC yet): leave doneAt unknown.
+constexpr time_t CLOCK_SET_AFTER = 1704067200;
+
+uint32_t checkTime() {
+  const time_t now = time(nullptr);
+  return now > CLOCK_SET_AFTER ? static_cast<uint32_t>(now) : 0;
+}
 
 std::string clipped(const char* text, const size_t maxBytes) {
   const std::string full = text ? text : "";
@@ -33,6 +42,7 @@ bool PrioritiesStore::parse(const std::string& json) {
     item.title = clipped(entry["title"] | "", MAX_TITLE);
     item.note = clipped(entry["note"] | "", MAX_NOTE);
     item.done = entry["done"] | false;
+    item.doneAt = item.done ? (entry["doneAt"] | 0u) : 0u;
     if (item.title.empty()) continue;
     parsed.push_back(std::move(item));
   }
@@ -51,6 +61,7 @@ std::string PrioritiesStore::serialize() const {
     entry["title"] = item.title;
     entry["note"] = item.note;
     entry["done"] = item.done;
+    if (item.done && item.doneAt) entry["doneAt"] = item.doneAt;
   }
   std::string out;
   serializeJson(doc, out);
@@ -90,10 +101,11 @@ int PrioritiesStore::indexOfId(const std::string& id) const {
 
 bool PrioritiesStore::setDone(const size_t index, const bool done) {
   if (index >= list.size()) return false;
-  const bool before = list[index].done;
+  const Item before = list[index];
   list[index].done = done;
+  list[index].doneAt = done ? checkTime() : 0;
   if (save()) return true;
-  list[index].done = before;
+  list[index] = before;
   return false;
 }
 
@@ -153,6 +165,7 @@ PrioritiesStore::EditResult PrioritiesStore::replaceAll(const std::vector<Item>&
     item.note = clipped(source.note.c_str(), MAX_NOTE);
     item.id = clipped(source.id.c_str(), MAX_ID);
     item.done = source.done;
+    item.doneAt = source.done ? source.doneAt : 0;
     next.push_back(std::move(item));
   }
   // Ids that are blank or repeated get "t<n>", one past the highest "t<n>" now in the list.

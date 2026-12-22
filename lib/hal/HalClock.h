@@ -9,10 +9,18 @@ extern HalClock halClock;  // Singleton
 class HalClock {
   bool _available = false;
   mutable Rtc _sdkRtc;
+  unsigned long _lastRtcSyncMs = 0;
+  static constexpr unsigned long RTC_RESYNC_MS = 10UL * 60UL * 1000UL;
+
+  // Set the system clock from the RTC chip; false with no chip or no valid date on it.
+  bool syncFromRtc();
 
  public:
   // Call after BoardConfig has selected the active device.
   void begin();
+
+  // Call every loop: with an RTC chip, re-sets the system clock from it every 10 minutes.
+  void tick();
 
   // True if an RTC is present on this device
   bool isAvailable() const { return _available; }

@@ -2167,6 +2167,22 @@ void loop() {
     activityManager.requestUpdate();
   }
 
+  halClock.tick();
+  // A screen's clock is drawn only with the screen, so an untouched menu shows the minute it was
+  // drawn at. On USB power, where a refresh costs no battery, a menu redraws when the minute turns;
+  // on battery the clock still waits for the next redraw, and the reader is never repainted for it.
+  {
+    static int16_t lastMinute = -1;
+    uint8_t hour = 0, minute = 0;
+    if (halClock.getTime(hour, minute)) {
+      const int16_t now = static_cast<int16_t>(hour * 60 + minute);
+      if (lastMinute >= 0 && now != lastMinute && gpio.isUsbConnected() && !activityManager.isReaderActivity()) {
+        activityManager.requestUpdate();
+      }
+      lastMinute = now;
+    }
+  }
+
   handleQuickActions();
 
   const unsigned long activityStartTime = millis();

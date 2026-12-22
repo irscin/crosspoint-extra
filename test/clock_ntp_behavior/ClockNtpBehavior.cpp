@@ -273,10 +273,24 @@ void invalidRtcTimeAndLeapDates() {
   halClock.begin();
   expectDate(2028, 2, 29, 23, 59);
 }
+// NTP could not write the chip, so the retained system clock is newer than it: a wake keeps the system clock.
 void retainedSystemBeatsStaleRtc() {
-  ++cases; fake::reset(); fake::rtc = fake::rtcReadable = true;
+  ++cases; fake::reset(); fake::rtc = fake::rtcReadable = true; fake::rtcWritable = false;
   fake::stored = {2026, 9, 18, 3, 4, 5, 5};
-  fake::epoch = fake::ntpEpoch;
+  halClock.begin();
+  CHECK(halClock.syncFromNTP());
+  halClock = HalClock{};
+  halClock.begin();
+  expectDate(2026, 9, 19, 12, 0);
+}
+// The chip holds NTP's time and the retained system clock ran fast across sleep (the ESP32's RC
+// oscillator; ~39 min on a Picco): a wake takes the chip's time.
+void rtcCorrectsDriftedRetainedClock() {
+  ++cases; fake::reset(); fake::rtc = fake::rtcReadable = true;
+  halClock.begin();
+  CHECK(halClock.syncFromNTP());
+  fake::epoch += 39 * 60;
+  halClock = HalClock{};
   halClock.begin();
   expectDate(2026, 9, 19, 12, 0);
 }
@@ -298,7 +312,7 @@ int main() {
   noRtcDisplayAfterNtp(); offlineMidnightAndRetainedWake(); fullPowerLossStaysUnknown();
   failedRtcWriteUsesFreshSystemTime(); rtcReadFailureKeepsTimeAdvancing();
   invalidRtcCalendarIsNotNormalized(); systemClockUpperBound();
-  invalidRtcTimeAndLeapDates(); retainedSystemBeatsStaleRtc();
+  invalidRtcTimeAndLeapDates(); retainedSystemBeatsStaleRtc(); rtcCorrectsDriftedRetainedClock();
   invalidNtpUpperBound(); failedSyncRetainsWorkingClock();
   std::printf("%d scenarios, %d failures\n", cases, failures);
   return failures ? 1 : 0;

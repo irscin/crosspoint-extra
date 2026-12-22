@@ -122,6 +122,17 @@ std::string PersistableStoreBase::extractPassword(JsonVariantConst doc, bool& ne
     pass.assign(legacyPassword, legacyLength);
     if (!pass.empty()) needsResave = true;
   }
+  // Obfuscation is keyed to this chip's MAC: a file written by another device decodes to noise.
+  // No real password holds control bytes, so treat that as no password and save it cleared,
+  // rather than sending noise to a server (and to the web settings page).
+  for (const char c : pass) {
+    const auto byte = static_cast<unsigned char>(c);
+    if (byte < 0x20 || byte == 0x7F) {
+      LOG_ERR("PERSIST", "Stored password does not decode on this device; cleared");
+      needsResave = true;
+      return "";
+    }
+  }
   // A successfully decoded empty string is a legitimate value; preserve as-is.
   return pass;
 }

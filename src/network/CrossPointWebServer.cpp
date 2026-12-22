@@ -1551,6 +1551,15 @@ void CrossPointWebServer::handleGetSettings() const {
       LOG_DBG("WEB", "Skipping oversized setting JSON for: %s", s.key);
       continue;
     }
+    // ArduinoJson escapes only \b \f \n \r \t; any other control byte (a stored string decoded
+    // with the wrong key, say) would go out raw and make the browser's JSON.parse reject the
+    // whole list. Serialized JSON has no raw control bytes outside strings, so replace them.
+    for (size_t i = 0; i < written; ++i) {
+      if (static_cast<unsigned char>(output[i]) < 0x20) {
+        LOG_ERR("WEB", "Control byte in setting %s", s.key);
+        output[i] = '?';
+      }
+    }
 
     if (seenFirst) {
       server->sendContent(",");

@@ -76,9 +76,19 @@ void KOReaderSyncActivity::ensureEpubLoaded() {
 }
 
 void KOReaderSyncActivity::saveProgressAndReturn(int spineIndex, int page) {
-  // epub is guaranteed non-null here: ensureEpubLoaded() was called in performSync() before
-  // SHOWING_RESULT state is entered, and this method is only called from that state.
-  assert(epub);
+  // Taking the server's position: still send this book's metadata along with it.
+  pushMetadataWithRemoteProgress();
+  // performSync() loaded the Epub before any path here; the metadata push may have released it.
+  ensureEpubLoaded();
+  if (!epub) {
+    {
+      RenderLock lock(*this);
+      state = SYNC_FAILED;
+      statusMessage = tr(STR_SAVE_PROGRESS_FAILED);
+    }
+    requestUpdate(true);
+    return;
+  }
   std::optional<uint32_t> offset;
   if (remotePosition.hasVisibleTextOffset && remotePosition.spineIndex == spineIndex) {
     offset = remotePosition.visibleTextOffset;
@@ -104,6 +114,8 @@ bool KOReaderSyncActivity::smartSyncEnabled() const {
 void KOReaderSyncActivity::markAutoReturn() { autoReturnAt = millis() + AUTO_RETURN_DELAY_MS; }
 
 void KOReaderSyncActivity::completeAlreadySynced() {
+  // Nothing to upload, but the server may still hold this book without its title.
+  pushMetadataWithRemoteProgress();
   {
     RenderLock lock(*this);
     state = SYNC_COMPLETE;
@@ -300,6 +312,37 @@ void KOReaderSyncActivity::performSync() {
   requestUpdate(true);
 }
 
+std::optional<KOReaderMetadata> KOReaderSyncActivity::documentMetadata() {
+  if (!KOREADER_STORE.getSendMetadata()) return std::nullopt;
+  // The Epub is released before the sync network calls and is only reloaded on the
+  // remote-progress path (performSync). When uploading from NO_REMOTE_PROGRESS the
+  // Epub is still null, so reload it here and guard the title/author reads to avoid
+  // dereferencing a null Epub. Filename is derived from the path and is always safe.
+  ensureEpubLoaded();
+  KOReaderMetadata meta;
+  const auto lastSlash = epubPath.rfind('/');
+  meta.filename = (lastSlash != std::string::npos) ? epubPath.substr(lastSlash + 1) : epubPath;
+  if (epub) {
+    meta.title = epub->getTitle();
+    meta.authors = epub->getAuthor();
+  } else {
+    LOG_ERR("KOSync", "Epub unavailable for metadata; sending filename only");
+  }
+  return meta;
+}
+
+void KOReaderSyncActivity::pushMetadataWithRemoteProgress() {
+  if (!KOREADER_STORE.getSendMetadata() || !hasRemoteProgress) return;
+  // The server's position, unchanged: sending the local one would move a server that is ahead back.
+  KOReaderProgress progress = remoteProgress;
+  if (progress.document.empty()) progress.document = documentHash;
+  progress.metadata = documentMetadata();
+  // Free the Epub for the TLS handshake; callers that still need it reload it.
+  epub.reset();
+  const auto result = KOReaderSyncClient::updateProgress(progress);
+  if (result != KOReaderSyncClient::OK) LOG_ERR("KOSync", "Metadata push failed: %d", static_cast<int>(result));
+}
+
 void KOReaderSyncActivity::performUpload() {
   {
     RenderLock lock(*this);
@@ -334,23 +377,7 @@ void KOReaderSyncActivity::performUpload() {
   }
 
   // Optionally include document metadata (KOReader PR #15306)
-  if (KOREADER_STORE.getSendMetadata()) {
-    // The Epub is released before the sync network calls and is only reloaded on the
-    // remote-progress path (performSync). When uploading from NO_REMOTE_PROGRESS the
-    // Epub is still null, so reload it here and guard the title/author reads to avoid
-    // dereferencing a null Epub. Filename is derived from the path and is always safe.
-    ensureEpubLoaded();
-    KOReaderMetadata meta;
-    const auto lastSlash = epubPath.rfind('/');
-    meta.filename = (lastSlash != std::string::npos) ? epubPath.substr(lastSlash + 1) : epubPath;
-    if (epub) {
-      meta.title = epub->getTitle();
-      meta.authors = epub->getAuthor();
-    } else {
-      LOG_ERR("KOSync", "Epub unavailable for metadata; sending filename only");
-    }
-    progress.metadata = std::move(meta);
-  }
+  progress.metadata = documentMetadata();
 
   // Release the Epub before the network call so the TLS handshake has enough free heap
   // (consistent with the release-before-sync pattern in performSync); nothing below needs it.

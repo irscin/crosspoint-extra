@@ -19,6 +19,10 @@
 #include "boot_sleep/BootActivity.h"
 #include "boot_sleep/SleepActivity.h"
 #include "browser/OpdsBookBrowserActivity.h"
+#include "home/TodoActivity.h"
+#if defined(FREEINK_CAP_WEB_TASKS) && FREEINK_CAP_WEB_TASKS
+#include "home/WebTaskSyncActivity.h"
+#endif
 #include "components/HeaderBackTapTarget.h"
 #include "components/UiAppHelpers.h"
 #include "home/CrashActivity.h"
@@ -339,6 +343,14 @@ void ActivityManager::goToBrowser() {
 void ActivityManager::goToPlugins() {
   replaceActivity(std::make_unique<PluginCatalogActivity>(renderer, mappedInput, /*rootMode=*/true));
 }
+
+void ActivityManager::goToTodo() { replaceActivity(std::make_unique<TodoActivity>(renderer, mappedInput)); }
+
+#if defined(FREEINK_CAP_WEB_TASKS) && FREEINK_CAP_WEB_TASKS
+void ActivityManager::goToWebTaskSync() {
+  replaceActivity(std::make_unique<WebTaskSyncActivity>(renderer, mappedInput));
+}
+#endif
 
 void ActivityManager::goToReader(std::string path, const bool allowFastInitialRefresh) {
   if (path.empty()) {

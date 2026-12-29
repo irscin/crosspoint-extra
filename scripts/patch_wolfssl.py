@@ -18,6 +18,10 @@ OVERRIDES = f"""
    heap, and TLS cert verification allocates dozens at once. */
 #undef FP_MAX_BITS
 #define FP_MAX_BITS 8192
+/* A certificate with more names than this is refused (ASN_ALT_NAME_E, -161). 5.7.2 stops at 128;
+   script.googleusercontent.com, where Google Apps Script redirects, lists over 150. */
+#undef WOLFSSL_MAX_ALT_NAMES
+#define WOLFSSL_MAX_ALT_NAMES 1024
 /* Arduino-wolfSSL always defines DEBUG_WOLFSSL, but SecureClient turns the
    trace on only in FREEINK_WOLFSSL_DEBUG builds. Drop it otherwise so the trace
    code and strings are not linked. Set the flag for all sources (build_flags),

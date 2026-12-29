@@ -519,6 +519,13 @@ void WifiSelectionActivity::checkConnectionStatus() {
             WiFi.RSSI());
 #endif
 
+    // Look a name up before SNTP starts. The first NetworkManager::hostByName of a boot clears the
+    // DNS cache from the calling task without the lwIP core lock; with an SNTP query in flight that
+    // runs SNTP's callback here, and its retry asserts ("Required to lock TCPIP core functionality")
+    // on the first HTTPS request after the join.
+    IPAddress primed;
+    WiFi.hostByName("pool.ntp.org", primed);
+
     // Sync RTC from NTP on the first successful WiFi connection only. The DS3231
     // drifts ~2 ppm so one sync is enough; users can force a re-sync from
     // Settings > System > Clock > Sync clock now.

@@ -463,6 +463,9 @@ static bool joinWifiForSleep(const bool showPopup) {
   if (WiFi.status() != WL_CONNECTED) return false;
   // Modem sleep can stall requests for seconds; the radio is torn down right after this work.
   WiFi.setSleep(false);
+  // Before SNTP starts, as in WifiSelectionActivity: avoids an lwIP lock assert on the first request.
+  IPAddress primed;
+  WiFi.hostByName("pool.ntp.org", primed);
   trustedtime::startSync();  // snap the clock floor while the network is up
   sleepJoinFailed = false;
   return true;

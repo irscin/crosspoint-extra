@@ -1061,7 +1061,8 @@ void quickactions::run(const uint8_t id) {
   }
 }
 
-// Holding Back on Home or in an EPUB opens the Quick Actions menu; what it picked runs once it has closed.
+// Holding Back on Home or in an EPUB opens the Quick Actions menu, as does a power or Home button
+// gesture assigned to it; what it picked runs once it has closed.
 static void handleQuickActions() {
   const bool home = activityManager.isForegroundNamed("Home");
   const bool book = activityManager.isForegroundEpubPage();
@@ -1072,7 +1073,10 @@ static void handleQuickActions() {
     return;
   }
   if ((!home && !book) || !quickactions::anyConfigured()) return;
-  if (!mappedInputManager.wasLongPressed(MappedInputManager::Button::Back, 1000)) return;
+  if (mappedInputManager.homeButtonAction() != HomeButtonAction::QuickActions &&
+      !mappedInputManager.wasLongPressed(MappedInputManager::Button::Back, 1000)) {
+    return;
+  }
   if (quickactions::configured(book).empty()) return;
   activityManager.pushActivity(std::make_unique<QuickActionsActivity>(renderer, mappedInputManager, book));
 }

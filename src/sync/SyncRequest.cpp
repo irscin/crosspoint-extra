@@ -66,29 +66,35 @@ bool SyncRequest::sendBody(const std::string& url, const size_t length, JsonDocu
 
 bool SyncRequest::transfer(const std::string& url, const char* method, const size_t payloadSize, JsonDocument& doc) {
   doc.clear();
-  if (!http->begin(url)) {
-    LOG_ERR("SYNC", "Invalid sync URL");
-    return false;
-  }
-  // addHeader() appends, so a configured Authorization header replaces Basic auth instead of duplicating it.
-  bool customAuthorization = false;
-  for (const auto& header : KOREADER_STORE.getCustomHeaders()) {
-    if (header.name.empty()) continue;
-    http->addHeader(header.name, header.value);
-    if (strcasecmp(header.name.c_str(), "Authorization") == 0) customAuthorization = true;
-  }
-  http->addHeader("x-auth-user", KOREADER_STORE.getUsername());
-  http->addHeader("x-auth-key", KOREADER_STORE.getMd5Password());
-  if (!customAuthorization) http->addHeader("Authorization", KOREADER_STORE.getBasicAuthorization());
-  http->addHeader("Content-Type", "application/json");
   size_t received = 0;
-  const int status = http->sendRequest(method, reinterpret_cast<const uint8_t*>(buffer), payloadSize,
-                                       [&](const uint8_t* data, const size_t length) {
-                                         if (length >= BUFFER_SIZE - received) return false;
-                                         memcpy(buffer + received, data, length);
-                                         received += length;
-                                         return true;
-                                       });
+  int status = -1;
+  // A second go when no answer arrived at all: one lost handshake on weak Wi-Fi would
+  // otherwise fail the whole sync. The request is still in the buffer until a reply lands.
+  for (int attempt = 0; attempt < 2 && status < 0 && received == 0; ++attempt) {
+    if (attempt > 0) LOG_INF("SYNC", "No answer, trying again");
+    if (!http->begin(url)) {
+      LOG_ERR("SYNC", "Invalid sync URL");
+      return false;
+    }
+    // addHeader() appends, so a configured Authorization header replaces Basic auth instead of duplicating it.
+    bool customAuthorization = false;
+    for (const auto& header : KOREADER_STORE.getCustomHeaders()) {
+      if (header.name.empty()) continue;
+      http->addHeader(header.name, header.value);
+      if (strcasecmp(header.name.c_str(), "Authorization") == 0) customAuthorization = true;
+    }
+    http->addHeader("x-auth-user", KOREADER_STORE.getUsername());
+    http->addHeader("x-auth-key", KOREADER_STORE.getMd5Password());
+    if (!customAuthorization) http->addHeader("Authorization", KOREADER_STORE.getBasicAuthorization());
+    http->addHeader("Content-Type", "application/json");
+    status = http->sendRequest(method, reinterpret_cast<const uint8_t*>(buffer), payloadSize,
+                               [&](const uint8_t* data, const size_t length) {
+                                 if (length >= BUFFER_SIZE - received) return false;
+                                 memcpy(buffer + received, data, length);
+                                 received += length;
+                                 return true;
+                               });
+  }
   if (status != 200 || !http->responseComplete()) {
     LOG_ERR("SYNC", "HTTP %d (complete=%d)", status, http->responseComplete());
     return false;

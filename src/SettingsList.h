@@ -219,6 +219,8 @@ inline std::vector<ShortPowerButtonOption> shortPowerButtonOptions() {
   } else {
     options.push_back({StrId::STR_SAVE_CLIPPING, CrossPointSettings::CREATE_CLIPPING});
   }
+  // The way into Quick Actions on boards without a Back button to hold.
+  options.push_back({StrId::STR_QUICK_ACTIONS, CrossPointSettings::PWR_QUICK_ACTIONS});
   // Touch boards without a home key have no button for these shortcuts; the
   // EEGO A4 offers them on the power button as well.
   if (BoardConfig::hasTouch() && (!BoardConfig::hasHomeKey() || BoardConfig::isEegoA4())) {

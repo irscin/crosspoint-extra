@@ -86,6 +86,9 @@ void MappedInputManager::update(const bool deferHomeButtonAction) const {
         case CrossPointSettings::PWR_FRONTLIGHT:
           homeAction = HomeButtonAction::ToggleFrontlight;
           break;
+        case CrossPointSettings::PWR_QUICK_ACTIONS:
+          homeAction = HomeButtonAction::QuickActions;
+          break;
       }
     }
   } else {
@@ -103,6 +106,9 @@ void MappedInputManager::update(const bool deferHomeButtonAction) const {
         break;
       case CrossPointSettings::PWR_READER_MENU:
         homeAction = HomeButtonAction::ReaderMenu;
+        break;
+      case CrossPointSettings::PWR_QUICK_ACTIONS:
+        homeAction = HomeButtonAction::QuickActions;
         break;
       default:
         break;

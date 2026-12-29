@@ -147,7 +147,16 @@ KOReaderSyncClient::Error KOReaderSyncClient::getProgress(const std::string& doc
   }
   applyCustomHeaders(http);
   applyAuthHeaders(http);
-  const int httpCode = http.GET();
+  int httpCode = http.GET();
+  if (httpCode <= 0) {
+    // No answer at all, as happens on weak Wi-Fi: ask once more. begin() drops the headers.
+    LOG_INF("KOSync", "No answer, trying again");
+    http.end();
+    http.begin(url);
+    applyCustomHeaders(http);
+    applyAuthHeaders(http);
+    httpCode = http.GET();
+  }
   lastHttpCode = httpCode;
 
   LOG_DBG("KOSync", "Get progress response: %d", httpCode);
@@ -284,7 +293,16 @@ KOReaderSyncClient::Error KOReaderSyncClient::updateProgress(const KOReaderProgr
   applyCustomHeaders(http);
   applyAuthHeaders(http);
   http.addHeader("Content-Type", "application/json");
-  const int httpCode = http.sendRequest("PUT", body);
+  int httpCode = http.sendRequest("PUT", body);
+  if (httpCode <= 0) {
+    LOG_INF("KOSync", "No answer, trying again");
+    http.end();
+    http.begin(url);
+    applyCustomHeaders(http);
+    applyAuthHeaders(http);
+    http.addHeader("Content-Type", "application/json");
+    httpCode = http.sendRequest("PUT", body);
+  }
   http.end();
   lastHttpCode = httpCode;
 

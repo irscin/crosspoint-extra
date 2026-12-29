@@ -207,9 +207,15 @@ bool HomeActivity::loadRecentCovers(int coverHeight) {
                             : coverGridUi ? coverGridUi->thumbHeightFor()
                                           : coverHeight;
     if (coverGridUi || todayUi) {
-      const bool hadPath = !book.coverBmpPath.empty();
+      const std::string drawnPath = book.coverBmpPath;
       loadGridCover(book, thumbHeight, showingLoading, popupRect);
-      gridChanged = gridChanged || showingLoading || hadPath != !book.coverBmpPath.empty();
+      // A stored path can be stale (the cache moved, or other firmware wrote it). Loading corrects
+      // it; the slot drawn from the old one needs another pass, and the recent list the new one.
+      const bool moved = drawnPath != book.coverBmpPath;
+      if (moved && !drawnPath.empty() && !book.coverBmpPath.empty()) {
+        RECENT_BOOKS.updateBook(book.path, book.title, book.author, book.coverBmpPath);
+      }
+      gridChanged = gridChanged || showingLoading || moved;
       ++progress;
       if (showingLoading) GUI.fillPopupProgress(renderer, popupRect, progress * 100 / recentBooks.size());
       continue;

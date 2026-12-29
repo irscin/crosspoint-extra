@@ -27,6 +27,7 @@ void ReaderSession::onRenderComplete(const uint32_t monotonicMs, const int64_t s
         endProgress = anchorProgress;
       }
       duration += contribution;
+      if (pages < UINT16_MAX) pages++;
       endProgress = std::max(endProgress, progress);
     }
   }
@@ -46,6 +47,7 @@ void ReaderSession::reset() {
   anchorChip = false;
   startChip = false;
   duration = 0;
+  pages = 0;
   anchorProgress = 0;
   startProgress = 0;
   endProgress = 0;

@@ -23,6 +23,7 @@
 #include "components/icons/library.h"
 #include "components/icons/recent.h"
 #include "components/icons/settings2.h"
+#include "components/icons/stats.h"
 #include "components/icons/todo.h"
 #include "components/icons/transfer.h"
 #include "components/icons/wifi.h"
@@ -62,6 +63,8 @@ const uint8_t* iconForName(UIIcon icon) {
       return BlocksIcon;
     case UIIcon::Todo:
       return TodoIcon;
+    case UIIcon::Stats:
+      return StatsIcon;
     default:
       return nullptr;
   }

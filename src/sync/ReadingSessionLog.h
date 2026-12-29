@@ -1,7 +1,10 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <string>
+
+#include "stats/ReadingStats.h"
 
 class SyncRequest;
 
@@ -12,6 +15,7 @@ class SyncRequest;
 //   from/to  whole-book progress in basis points (0..10000)
 //   path   SD path of the book when read   title  book title, at most 80 bytes
 //   clk    1 when stamped from the clock chip, absent when from the trusted clock
+//   pages  pages read; absent from older lines, and never uploaded
 // path and title make the file readable on its own; they are never uploaded.
 // The file is never trimmed, so the full history can be uploaded to a new account.
 namespace readingSessionLog {
@@ -23,7 +27,16 @@ int64_t clockNow(bool* fromChip = nullptr);
 
 // startFromChip: startTime came from the clock chip (clockNow() set fromChip), so the line is marked clk.
 bool append(const std::string& document, const std::string& bookPath, const std::string& title, int64_t startTime,
-            bool startFromChip, uint32_t seconds, uint16_t startProgressBp, uint16_t endProgressBp);
+            bool startFromChip, uint32_t seconds, uint16_t startProgressBp, uint16_t endProgressBp, uint16_t pages);
+
+// Hands every recorded session to visit, oldest first. False when the log exists but can't be read.
+bool forEach(const std::function<void(const readingStats::Session&)>& visit);
+
+// Bytes in the log, which only grows: a cheap test for new sessions.
+size_t size();
+
+// readingStats::localDay() of now, or 0 while no clock is set.
+int32_t today();
 
 // Uploads sessions the configured account has not acknowledged, oldest first.
 // One call sends a bounded number; the rest follow on later syncs.

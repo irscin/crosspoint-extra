@@ -19,6 +19,7 @@
 #include "boot_sleep/BootActivity.h"
 #include "boot_sleep/SleepActivity.h"
 #include "browser/OpdsBookBrowserActivity.h"
+#include "home/StatsActivity.h"
 #include "home/TodoActivity.h"
 #if defined(FREEINK_CAP_WEB_TASKS) && FREEINK_CAP_WEB_TASKS
 #include "home/WebTaskSyncActivity.h"
@@ -343,6 +344,8 @@ void ActivityManager::goToBrowser() {
 void ActivityManager::goToPlugins() {
   replaceActivity(std::make_unique<PluginCatalogActivity>(renderer, mappedInput, /*rootMode=*/true));
 }
+
+void ActivityManager::goToStats() { replaceActivity(std::make_unique<StatsActivity>(renderer, mappedInput)); }
 
 void ActivityManager::goToTodo() { replaceActivity(std::make_unique<TodoActivity>(renderer, mappedInput)); }
 

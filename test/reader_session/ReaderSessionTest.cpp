@@ -36,7 +36,10 @@ TEST(ReaderSession, AccumulatesSuccessfulForwardDwellsAndCompactsEndTime) {
   EXPECT_EQ(session.endTime(), session.startTime() + session.durationSeconds());
   EXPECT_EQ(session.startProgressBp(), 1000);
   EXPECT_EQ(session.endProgressBp(), 1200);
+  EXPECT_EQ(session.pagesRead(), 2);
   EXPECT_TRUE(session.isEmitWorthy());
+  session.reset();
+  EXPECT_EQ(session.pagesRead(), 0);
 }
 
 TEST(ReaderSession, ExcludesBackwardSkipAndFailedTurns) {

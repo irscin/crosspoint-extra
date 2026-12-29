@@ -16,6 +16,8 @@ class ReaderSession {
   bool startFromChip() const { return startChip; }
   int64_t endTime() const { return startEpoch > 0 ? startEpoch + duration : 0; }
   uint32_t durationSeconds() const { return duration; }
+  // Pages turned forward after being on screen long enough to count.
+  uint16_t pagesRead() const { return pages; }
   uint16_t startProgressBp() const { return startProgress; }
   uint16_t endProgressBp() const { return endProgress; }
 
@@ -29,6 +31,7 @@ class ReaderSession {
   uint16_t anchorProgress = 0;
   uint16_t startProgress = 0;
   uint16_t endProgress = 0;
+  uint16_t pages = 0;
   bool anchorChip = false;
   bool startChip = false;
   bool hasAnchor = false;

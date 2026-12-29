@@ -6,12 +6,14 @@
 #include "RecentBooksStore.h"
 #include "activities/Activity.h"
 #include "components/CoverGridHomeUi.h"
+#include "components/TodayHomeUi.h"
 #include "util/ButtonNavigator.h"
 
 struct Rect;
 
 class HomeActivity final : public Activity {
   std::unique_ptr<CoverGridHomeUi> coverGridUi;
+  std::unique_ptr<TodayHomeUi> todayUi;
   ButtonNavigator buttonNavigator;
   int selectorIndex = 0;
   bool recentsLoading = false;
@@ -57,6 +59,8 @@ class HomeActivity final : public Activity {
     if (slot != HomeMenuItem::NONE) ++i;
     if (item == HomeMenuItem::TODO) return i;
     ++i;
+    if (item == HomeMenuItem::STATS) return i;
+    ++i;
     // File Transfer also opens the OPDS browser, so it returns there without its slot.
     if (item == HomeMenuItem::FILE_TRANSFER || item == HomeMenuItem::OPDS_BROWSER) return i;
     ++i;
@@ -71,6 +75,7 @@ class HomeActivity final : public Activity {
     if (idx == i++) return HomeMenuItem::LIBRARY;
     if (slot != HomeMenuItem::NONE && idx == i++) return slot;
     if (idx == i++) return HomeMenuItem::TODO;
+    if (idx == i++) return HomeMenuItem::STATS;
     if (idx == i++) return HomeMenuItem::FILE_TRANSFER;
     if (idx == i) return HomeMenuItem::SETTINGS_MENU;
     return HomeMenuItem::NONE;
@@ -83,6 +88,7 @@ class HomeActivity final : public Activity {
   void onOpdsBrowserOpen();
   void onPluginsOpen();
   void onTodoOpen();
+  void onStatsOpen();
 
   int getMenuItemCount() const;
   bool storeCoverBuffer();    // Store frame buffer for cover image
@@ -91,7 +97,7 @@ class HomeActivity final : public Activity {
   void loadRecentBooks(int maxBooks);
   // Returns whether a cover-grid book's cover changed (made, or found missing).
   bool loadRecentCovers(int coverHeight);
-  void fillCoverGridFromLibrary();
+  void fillCoverGridFromLibrary(int maxBooks);
   void resolveGridCoverPaths();
   void loadGridCover(RecentBook& book, int height, bool& showingLoading, Rect& popupRect);
 

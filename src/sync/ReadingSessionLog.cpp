@@ -108,7 +108,7 @@ int64_t readingSessionLog::clockNow(bool* fromChip) {
 
 bool readingSessionLog::append(const std::string& document, const std::string& bookPath, const std::string& title,
                                const int64_t startTime, const bool startFromChip, const uint32_t seconds,
-                               const uint16_t startProgressBp, const uint16_t endProgressBp) {
+                               const uint16_t startProgressBp, const uint16_t endProgressBp, const uint16_t pages) {
   if (!isDocumentId(document.c_str())) return false;
   JsonDocument doc;
   doc["doc"] = document;
@@ -117,6 +117,7 @@ bool readingSessionLog::append(const std::string& document, const std::string& b
   doc["tz"] = utcOffsetMinutes(static_cast<time_t>(startTime));
   doc["from"] = startProgressBp;
   doc["to"] = endProgressBp;
+  doc["pages"] = pages;
   doc["title"] = title.substr(0, utf8SafeTruncateBuffer(title.data(), std::min<int>(title.size(), MAX_TITLE_BYTES)));
   doc["path"] = bookPath;
   if (startFromChip) doc["clk"] = 1;
@@ -153,6 +154,48 @@ bool readingSessionLog::append(const std::string& document, const std::string& b
   file.close();
   if (!written) LOG_ERR("RSL", "Failed to append a reading session");
   return written;
+}
+
+bool readingSessionLog::forEach(const std::function<void(const readingStats::Session&)>& visit) {
+  if (!Storage.exists(LOG_PATH)) return true;
+  HalFile file = Storage.open(LOG_PATH);
+  if (!file) return false;
+  const auto lineBuffer = makeUniqueNoThrow<char[]>(MAX_LINE + 1);
+  if (!lineBuffer) return false;
+  char* const line = lineBuffer.get();
+  size_t offset = 0;
+  JsonDocument entry;
+  while (readLine(file, offset, line, MAX_LINE + 1)) {
+    if (!SyncRequest::parse(entry, line, strlen(line))) continue;
+    const char* document = entry["doc"] | "";
+    const char* path = entry["path"] | "";
+    readingStats::Session session;
+    session.book = *path ? path : document;
+    session.title = entry["title"] | "";
+    session.start = entry["start"] | static_cast<int64_t>(0);
+    session.seconds = entry["secs"] | static_cast<uint32_t>(0);
+    session.tzMinutes = std::clamp(entry["tz"] | 0, -720, 840);
+    session.startBp = entry["from"] | static_cast<uint16_t>(0);
+    session.progressBp = entry["to"] | static_cast<uint16_t>(0);
+    session.pages = entry["pages"] | -1;
+    if (!*session.book || session.start < MIN_START || session.seconds < MIN_SECONDS || session.seconds > MAX_SECONDS) {
+      continue;
+    }
+    visit(session);
+  }
+  return true;
+}
+
+size_t readingSessionLog::size() {
+  if (!Storage.exists(LOG_PATH)) return 0;
+  HalFile file = Storage.open(LOG_PATH);
+  return file ? file.size() : 0;
+}
+
+int32_t readingSessionLog::today() {
+  const int64_t now = clockNow();
+  if (now < MIN_START) return 0;
+  return readingStats::localDay(now, utcOffsetMinutes(static_cast<time_t>(now)));
 }
 
 bool readingSessionLog::upload(SyncRequest& sync) {

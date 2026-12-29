@@ -111,6 +111,8 @@ inline freeink::ui::BitmapRef listIconFor(const UIIcon icon, const int size = 24
         return freeink::ui::bitmapFromIcon(icon_blocks_32);
       case UIIcon::Todo:
         return freeink::ui::bitmapFromIcon(icon_list_checks_32);
+      case UIIcon::Stats:
+        return freeink::ui::bitmapFromIcon(icon_chart_column_32);
       default:
         return {};
     }
@@ -142,6 +144,8 @@ inline freeink::ui::BitmapRef listIconFor(const UIIcon icon, const int size = 24
       return freeink::ui::bitmapFromIcon(icon_blocks_24);
     case UIIcon::Todo:
       return freeink::ui::bitmapFromIcon(icon_list_checks_24);
+    case UIIcon::Stats:
+      return freeink::ui::bitmapFromIcon(icon_chart_column_24);
     default:
       return {};
   }

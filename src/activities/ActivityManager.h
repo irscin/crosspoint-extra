@@ -18,7 +18,17 @@
 class Activity;    // forward declaration
 class RenderLock;  // forward declaration
 
-enum class HomeMenuItem { NONE, FILE_BROWSER, LIBRARY, PLUGINS, OPDS_BROWSER, FILE_TRANSFER, SETTINGS_MENU, TODO };
+enum class HomeMenuItem {
+  NONE,
+  FILE_BROWSER,
+  LIBRARY,
+  PLUGINS,
+  OPDS_BROWSER,
+  FILE_TRANSFER,
+  SETTINGS_MENU,
+  TODO,
+  STATS
+};
 
 /**
  * ActivityManager
@@ -95,6 +105,7 @@ class ActivityManager {
   void goToBrowser();
   void goToPlugins();
   void goToTodo();
+  void goToStats();
 #if defined(FREEINK_CAP_WEB_TASKS) && FREEINK_CAP_WEB_TASKS
   void goToWebTaskSync();
 #endif

@@ -29,7 +29,7 @@
 #include "util/BookProgress.h"
 
 int HomeActivity::getMenuItemCount() const {
-  int count = 5;  // File Browser, Library, To-do list, File transfer, Settings
+  int count = 6;  // File Browser, Library, To-do list, Stats, File transfer, Settings
   if (!recentBooks.empty()) {
     count += recentBooks.size();
   }
@@ -42,7 +42,7 @@ int HomeActivity::getMenuItemCount() const {
 void HomeActivity::loadRecentBooks(int maxBooks) {
   recentBooks.clear();
   const auto& books = RECENT_BOOKS.getBooks();
-  recentBooks.reserve(coverGridUi ? maxBooks : std::min(static_cast<int>(books.size()), maxBooks));
+  recentBooks.reserve(coverGridUi || todayUi ? maxBooks : std::min(static_cast<int>(books.size()), maxBooks));
 
   for (const RecentBook& book : books) {
     // Limit to maximum number of recent books
@@ -59,8 +59,8 @@ void HomeActivity::loadRecentBooks(int maxBooks) {
   }
 }
 
-void HomeActivity::fillCoverGridFromLibrary() {
-  if (recentBooks.size() >= CoverGridHomeUi::MAX_BOOKS) return;
+void HomeActivity::fillCoverGridFromLibrary(const int maxBooks) {
+  if (static_cast<int>(recentBooks.size()) >= maxBooks) return;
   // Keep the index and record together off the task stack; reuse for every row.
   struct LibraryReader {
     library::LibraryIndexFile index;
@@ -83,7 +83,7 @@ void HomeActivity::fillCoverGridFromLibrary() {
       return;
     }
   }
-  for (uint16_t row = 0; row < index.bookCount() && recentBooks.size() < CoverGridHomeUi::MAX_BOOKS; ++row) {
+  for (uint16_t row = 0; row < index.bookCount() && static_cast<int>(recentBooks.size()) < maxBooks; ++row) {
     RecentBook book;
     if (!index.readRecord(index.ordinalForRow(library::SortOrder::RecentDesc, row), record) ||
         !index.readPath(record, book.path))
@@ -199,11 +199,14 @@ bool HomeActivity::loadRecentCovers(int coverHeight) {
   Rect popupRect;
 
   int progress = 0;
-  for (RecentBook& book : recentBooks) {
+  for (size_t index = 0; index < recentBooks.size(); ++index) {
+    RecentBook& book = recentBooks[index];
     // The cover grid shares one slot size; generating at any other height
     // would rescale the dithered thumb at draw time and alias badly.
-    const int thumbHeight = coverGridUi ? coverGridUi->thumbHeightFor() : coverHeight;
-    if (coverGridUi) {
+    const int thumbHeight = todayUi       ? TodayHomeUi::thumbHeightFor(index)
+                            : coverGridUi ? coverGridUi->thumbHeightFor()
+                                          : coverHeight;
+    if (coverGridUi || todayUi) {
       const bool hadPath = !book.coverBmpPath.empty();
       loadGridCover(book, thumbHeight, showingLoading, popupRect);
       gridChanged = gridChanged || showingLoading || hadPath != !book.coverBmpPath.empty();
@@ -274,15 +277,28 @@ void HomeActivity::onEnter() {
   hasPlugins = SETTINGS.pluginsEnabled != 0;
 
   const auto& metrics = UITheme::getInstance().getMetrics();
-  if (UITheme::getInstance().hasCoverGridHome()) {
+  if (UITheme::getInstance().hasTodayHome() && TodayHomeUi::fits(renderer)) {
+    todayUi = makeUniqueNoThrow<TodayHomeUi>(renderer);
+    if (!todayUi) LOG_ERR("HOME", "OOM: today UI; using standard home");
+  } else if (UITheme::getInstance().hasCoverGridHome() || UITheme::getInstance().hasTodayHome()) {
+    // Today falls back to the cover grid where its layout does not fit (landscape).
     // Screen-lifetime interaction tables and component properties exceed the stack budget.
     coverGridUi = makeUniqueNoThrow<CoverGridHomeUi>(renderer);
     if (!coverGridUi) LOG_ERR("HOME", "OOM: cover grid UI; using standard home");
   }
-  loadRecentBooks(coverGridUi ? CoverGridHomeUi::MAX_BOOKS : metrics.homeRecentBooksCount);
+  loadRecentBooks(todayUi       ? TodayHomeUi::MAX_BOOKS
+                  : coverGridUi ? CoverGridHomeUi::MAX_BOOKS
+                                : metrics.homeRecentBooksCount);
   hasContinueReading = !recentBooks.empty();
-  if (coverGridUi) {
-    fillCoverGridFromLibrary();
+  if (todayUi) {
+    fillCoverGridFromLibrary(TodayHomeUi::MAX_BOOKS);
+    resolveGridCoverPaths();
+    const HomeMenuItem slot = slotItem();
+    todayUi->begin(recentBooks, slot == HomeMenuItem::PLUGINS        ? TodayHomeUi::SlotTab::PLUGINS
+                                : slot == HomeMenuItem::OPDS_BROWSER ? TodayHomeUi::SlotTab::OPDS
+                                                                     : TodayHomeUi::SlotTab::NONE);
+  } else if (coverGridUi) {
+    fillCoverGridFromLibrary(CoverGridHomeUi::MAX_BOOKS);
     resolveGridCoverPaths();
     const HomeMenuItem slot = slotItem();
     coverGridUi->begin(recentBooks,
@@ -306,6 +322,7 @@ void HomeActivity::onExit() {
   Activity::onExit();
 
   coverGridUi.reset();
+  todayUi.reset();
 
   // Free the stored cover buffer if any
   freeCoverBuffer();
@@ -374,6 +391,9 @@ void HomeActivity::loop() {
       case HomeMenuItem::TODO:
         onTodoOpen();
         break;
+      case HomeMenuItem::STATS:
+        onStatsOpen();
+        break;
       case HomeMenuItem::FILE_TRANSFER:
         onFileTransferOpen();
         break;
@@ -416,6 +436,26 @@ void HomeActivity::loop() {
   // files missing from the SD card).
   if (mappedInput.wasReleased(MappedInputManager::Button::Back) && hasContinueReading && !recentBooks.empty()) {
     onRecentBookSelected(recentBooks[0].path);
+    return;
+  }
+
+  if (todayUi) {
+    int x = 0;
+    int y = 0;
+    if (mappedInput.wasScreenTapped(x, y)) {
+      const int touched = todayUi->itemAt(x, y);
+      if (touched >= 0 && touched < menuCount) {
+        selectorIndex = touched;
+        haptic_feedback::touchAction();
+        activateSelection();
+      }
+      return;
+    }
+    if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
+      activateSelection();
+      return;
+    }
+    if (todayUi->clockChanged()) requestUpdate();
     return;
   }
 
@@ -517,6 +557,25 @@ void HomeActivity::render(RenderLock&&) {
   const Rect content = UITheme::getInstance().getContentArea(renderer);
 
   renderer.clearScreen();
+  if (todayUi) {
+    const auto draw = [&] {
+      renderer.clearScreen();
+      todayUi->draw(selectorIndex);
+      const auto labels = mappedInput.mapLabels(recentBooks.empty() ? "" : tr(STR_RESUME), tr(STR_SELECT),
+                                                tr(STR_DIR_UP), tr(STR_DIR_DOWN));
+      GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+    };
+    draw();
+    // Make missing covers before the panel is touched, so Home paints once.
+    if (!recentsLoaded && !recentsLoading && loadRecentCovers(0)) {
+      todayUi->refreshCoverPaths();
+      draw();
+    }
+    renderer.displayBuffer(cleanInitialRefresh && !firstRenderDone ? HalDisplay::HALF_REFRESH
+                                                                   : HalDisplay::FAST_REFRESH);
+    firstRenderDone = true;
+    return;
+  }
   if (coverGridUi) {
     const auto drawGrid = [&] {
       renderer.clearScreen();
@@ -583,9 +642,9 @@ void HomeActivity::render(RenderLock&&) {
                           std::bind(&HomeActivity::storeCoverBuffer, this), continueReadingProgress);
 
   // Build menu items dynamically
-  std::vector<const char*> menuItems = {tr(STR_BROWSE_FILES), tr(STR_LIBRARY), tr(STR_PRIORITIES),
-                                        tr(STR_FILE_TRANSFER), tr(STR_SETTINGS_TITLE)};
-  std::vector<UIIcon> menuIcons = {Folder, Library, Todo, Transfer, Settings};
+  std::vector<const char*> menuItems = {tr(STR_BROWSE_FILES), tr(STR_LIBRARY),       tr(STR_PRIORITIES),
+                                        tr(STR_STATS),        tr(STR_FILE_TRANSFER), tr(STR_SETTINGS_TITLE)};
+  std::vector<UIIcon> menuIcons = {Folder, Library, Todo, Stats, Transfer, Settings};
 
   if (slotItem() != HomeMenuItem::NONE) {
     menuItems.insert(menuItems.begin() + 2, hasPlugins ? tr(STR_PLUGINS) : tr(STR_OPDS_BROWSER));
@@ -637,3 +696,5 @@ void HomeActivity::onOpdsBrowserOpen() { activityManager.goToBrowser(); }
 void HomeActivity::onPluginsOpen() { activityManager.goToPlugins(); }
 
 void HomeActivity::onTodoOpen() { activityManager.goToTodo(); }
+
+void HomeActivity::onStatsOpen() { activityManager.goToStats(); }

@@ -9,7 +9,6 @@
 #include <esp_wifi.h>
 
 #include <algorithm>
-#include <cassert>
 
 #include "Epub/Section.h"
 #include "EpubReaderUtils.h"
@@ -67,9 +66,19 @@ void KOReaderSyncActivity::ensureEpubLoaded() {
 }
 
 void KOReaderSyncActivity::saveProgressAndReturn(int spineIndex, int page) {
-  // epub is guaranteed non-null here: ensureEpubLoaded() was called in performSync() before
-  // SHOWING_RESULT state is entered, and this method is only called from that state.
-  assert(epub);
+  // Taking the server's position: still send this book's metadata along with it.
+  pushMetadataWithRemoteProgress();
+  // performSync() loaded the Epub before any path here; the metadata push releases it.
+  ensureEpubLoaded();
+  if (!epub) {
+    {
+      RenderLock lock(*this);
+      state = SYNC_FAILED;
+      statusMessage = tr(STR_SAVE_PROGRESS_FAILED);
+    }
+    requestUpdate(true);
+    return;
+  }
   std::optional<uint32_t> offset;
   if (remotePosition.hasVisibleTextOffset && remotePosition.spineIndex == spineIndex) {
     offset = remotePosition.visibleTextOffset;
@@ -94,7 +103,32 @@ bool KOReaderSyncActivity::smartSyncEnabled() const {
 
 void KOReaderSyncActivity::markAutoReturn() { autoReturnAt = millis() + AUTO_RETURN_DELAY_MS; }
 
+void KOReaderSyncActivity::pushMetadataWithRemoteProgress() {
+  if (!KOREADER_STORE.getSendMetadata() || !hasRemoteProgress) return;
+
+  // Leave the compare screen before the Epub goes away: it reads chapter titles from it.
+  {
+    RenderLock lock(*this);
+    state = SYNCING;
+    statusMessage = tr(STR_SYNC_PROGRESS);
+  }
+  requestUpdateAndWait();
+
+  // The server's position, unchanged: sending the local one would move a server that is ahead back.
+  KOReaderProgress progress = remoteProgress;
+  if (progress.document.empty()) progress.document = documentHash;
+  ensureEpubLoaded();
+  progress.metadata =
+      syncEngine::localProgress(documentHash, epubPath, epub.get(), localPosition, localProgress).metadata;
+  // Free the Epub for the TLS handshake; callers that still need it reload it.
+  epub.reset();
+  const auto result = syncEngine::push(progress);
+  if (result != KOReaderSyncClient::OK) LOG_ERR("KOSync", "Metadata push failed: %d", static_cast<int>(result));
+}
+
 void KOReaderSyncActivity::completeAlreadySynced() {
+  // Nothing to upload, but the server may still hold this book without its title.
+  pushMetadataWithRemoteProgress();
   {
     RenderLock lock(*this);
     state = SYNC_COMPLETE;

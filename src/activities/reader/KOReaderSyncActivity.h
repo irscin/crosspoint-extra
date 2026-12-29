@@ -83,6 +83,10 @@ class KOReaderSyncActivity final : public Activity, private UiAppHost {
   void onWifiSelectionComplete(bool success);
   void performSync();
   void performUpload();
+  // Send Document Metadata on: re-send the server's own position with the metadata attached, so a
+  // book first synced without it (or by another device) gets its title even when this sync uploads
+  // nothing. Best effort: a failure only logs.
+  void pushMetadataWithRemoteProgress();
   bool smartSyncEnabled() const;
   void markAutoReturn();
   void completeAlreadySynced();

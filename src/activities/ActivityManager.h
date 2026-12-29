@@ -84,7 +84,8 @@ class ActivityManager {
   void replaceActivity(std::unique_ptr<Activity>&& newActivity);
 
   // goTo... functions are convenient wrapper for replaceActivity()
-  void goToFileTransfer();
+  // presetMode is a NetworkMode value that skips the mode picker; -1 shows it.
+  void goToFileTransfer(int presetMode = -1);
   void goToJoinNetwork();  // File Transfer straight into Join Network (post heap-defrag reboot)
   void goToUsbDrive();
   // openSection jumps straight into one group (End = the section list).
@@ -113,6 +114,9 @@ class ActivityManager {
   // Bluetooth page turner (lib/BlePageTurner): the book in front, whether it has painted a page, and
   // a page or chapter turn from a remote. False when no book in front took the turn.
   bool isForegroundReader() const;
+  // Quick Actions: the screen in front by name, and whether it is an EPUB page with nothing over it.
+  bool isForegroundNamed(const char* name) const;
+  bool isForegroundEpubPage() const;
   bool isRemoteReaderContext() const;
   bool remoteClick(RemoteButton button);
   // Home is in front and has painted a frame of its own (not one left from the screen before).

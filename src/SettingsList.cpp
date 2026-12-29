@@ -1,5 +1,9 @@
 #include "SettingsList.h"
 
+#include <vector>
+
+#include "QuickActions.h"
+
 #include <array>
 #include <utility>
 
@@ -151,6 +155,10 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
       StrId::STR_SIDE_BTN_LAYOUT, &CrossPointSettings::sideButtonLayout,
       {StrId::STR_PREV_NEXT, StrId::STR_NEXT_PREV, StrId::STR_DISABLED, StrId::STR_NEXT_NEXT, StrId::STR_PREV_PREV},
       "sideButtonLayout", StrId::STR_CAT_CONTROLS));
+  // Whole-interface counterpart of the row above: flips which physical side button is Up and which is
+  // Down in every menu and list, and which one turns the page in a book.
+  emit(SettingInfo::Toggle(StrId::STR_SIDE_BTNS_SWAP, &CrossPointSettings::sideButtonsSwapped, "sideButtonsSwapped",
+                           StrId::STR_CAT_CONTROLS));
 #if FREEINK_DEVICE_PICCO
   emit(SettingInfo::Enum(StrId::STR_SLIDE_SWITCH, &CrossPointSettings::slideSwitchAction,
                          {StrId::STR_FRONTLIGHT, StrId::STR_NIGHT_MODE, StrId::STR_TOUCH_READER_CONTROLS},
@@ -185,6 +193,20 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
                              "frontButtonFollowOrientation", StrId::STR_CAT_CONTROLS));
   emit(SettingInfo::Toggle(StrId::STR_SIDE_BTN_FOLLOW_ORIENTATION, &CrossPointSettings::sideButtonFollowOrientation,
                            "sideButtonFollowOrientation", StrId::STR_CAT_CONTROLS));
+  // Quick Actions: a long press of Back opens a menu of these (Home and the EPUB reader).
+  {
+    const std::vector<StrId> quickLabels(std::begin(quickactions::LABELS), std::end(quickactions::LABELS));
+    emit(SettingInfo::Enum(StrId::STR_QUICK_ACTION_1, &CrossPointSettings::quickAction1, quickLabels, "quickAction1",
+                           StrId::STR_CAT_CONTROLS));
+    emit(SettingInfo::Enum(StrId::STR_QUICK_ACTION_2, &CrossPointSettings::quickAction2, quickLabels, "quickAction2",
+                           StrId::STR_CAT_CONTROLS));
+    emit(SettingInfo::Enum(StrId::STR_QUICK_ACTION_3, &CrossPointSettings::quickAction3, quickLabels, "quickAction3",
+                           StrId::STR_CAT_CONTROLS));
+    emit(SettingInfo::Enum(StrId::STR_QUICK_ACTION_4, &CrossPointSettings::quickAction4, quickLabels, "quickAction4",
+                           StrId::STR_CAT_CONTROLS));
+    emit(SettingInfo::Enum(StrId::STR_QUICK_ACTION_5, &CrossPointSettings::quickAction5, quickLabels, "quickAction5",
+                           StrId::STR_CAT_CONTROLS));
+  }
   emit(SettingInfo::Enum(StrId::STR_LONG_PRESS_BEHAVIOR, &CrossPointSettings::longPressButtonBehavior,
                          {StrId::STR_LONG_PRESS_BEHAVIOR_OFF, StrId::STR_LONG_PRESS_BEHAVIOR_SKIP,
                           StrId::STR_LONG_PRESS_BEHAVIOR_ORIENTATION},

@@ -129,6 +129,8 @@ class MappedInputManager {
   bool wasHomeGesture() const;
   // Configured one-frame action, independent of the gesture that triggered it.
   HomeButtonAction homeButtonAction() const { return homeAction; }
+  // Raise an action on the next update(), as if the Home key had asked for it (Quick Actions menu).
+  void requestHomeAction(const HomeButtonAction action) const { deferredHomeAction = action; }
   void resetHomeButtonInput() const {
     homeButtonInput.reset();
     deferredHomeAction = HomeButtonAction::Ignore;

@@ -284,8 +284,10 @@ void ActivityManager::replaceActivity(std::unique_ptr<Activity>&& newActivity) {
   }
 }
 
-void ActivityManager::goToFileTransfer() {
-  replaceActivity(std::make_unique<CrossPointWebServerActivity>(renderer, mappedInput));
+void ActivityManager::goToFileTransfer(const int presetMode) {
+  auto activity = std::make_unique<CrossPointWebServerActivity>(renderer, mappedInput);
+  if (presetMode >= 0) activity->presetNetworkMode(static_cast<NetworkMode>(presetMode));
+  replaceActivity(std::move(activity));
 }
 
 void ActivityManager::goToJoinNetwork() {
@@ -431,6 +433,15 @@ bool ActivityManager::isReaderActivity() const {
 
 bool ActivityManager::isForegroundReader() const {
   return pendingAction == PendingAction::None && currentActivity && currentActivity->isReaderActivity();
+}
+
+bool ActivityManager::isForegroundNamed(const char* name) const {
+  return pendingAction == PendingAction::None && currentActivity && currentActivity->name == name;
+}
+
+bool ActivityManager::isForegroundEpubPage() const {
+  if (!isForegroundNamed("EpubReader")) return false;
+  return !static_cast<const ReaderActivity*>(currentActivity.get())->inputOverPage();
 }
 
 bool ActivityManager::isRemoteReaderContext() const {

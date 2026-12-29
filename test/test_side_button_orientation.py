@@ -62,6 +62,7 @@ struct CrossPointSettings {
   enum { PREV_NEXT, NEXT_PREV, SIDE_BUTTONS_DISABLED, NEXT_NEXT, PREV_PREV };
   uint8_t frontButtonBack = 0, frontButtonConfirm = 1, frontButtonLeft = 2, frontButtonRight = 3;
   uint8_t frontButtonFollowOrientation = 0, sideButtonFollowOrientation = 0, sideButtonLayout = PREV_NEXT;
+  uint8_t sideButtonsSwapped = 0;
 } SETTINGS;
 struct SavedValue {
   bool missing;
@@ -139,7 +140,9 @@ int main() {
       {false, false, true, false},
       {false, true, true, true},
   };
+  for (bool swapped : {false, true})
   for (bool touch : {false, true}) {
+    SETTINGS.sideButtonsSwapped = swapped;
     gpio.touch = touch;
     for (bool front : {false, true}) {
       SETTINGS.frontButtonFollowOrientation = front;
@@ -169,8 +172,9 @@ int main() {
             SETTINGS.sideButtonLayout = layout;
             for (int physical = 0; physical < 7; ++physical) {
               gpio.pressed = physical;
-              const bool up = physical == HalGPIO::BTN_UP;
-              const bool down = physical == HalGPIO::BTN_DOWN;
+              // "Swap side buttons" trades the two physical keys for every logical role.
+              const bool up = physical == (swapped ? HalGPIO::BTN_DOWN : HalGPIO::BTN_UP);
+              const bool down = physical == (swapped ? HalGPIO::BTN_UP : HalGPIO::BTN_DOWN);
               bool prev = false, next = false;
               switch (layout) {
                 case CrossPointSettings::PREV_NEXT:
@@ -207,7 +211,7 @@ int main() {
       }
     }
   }
-  assert(checks == 3360);
+  assert(checks == 6720);
 }
 """
 with tempfile.TemporaryDirectory() as directory:
@@ -217,4 +221,4 @@ with tempfile.TemporaryDirectory() as directory:
     subprocess.run(["c++", "-std=c++20", "-Wall", "-Wextra", "-Werror", "-I" + directory,
                     "-I" + str(ROOT / "src"), "-I" + str(ROOT / "freeink-sdk/libs/ui/FreeInkUI/include"), str(tmp / "orientation.cpp"), "-o", str(tmp / "orientation")], check=True)
     subprocess.run([str(tmp / "orientation")], check=True)
-print("Passed: front/side page turns, 3,360 button mappings, legacy settings, and all 16 rotation previews")
+print("Passed: front/side page turns, 6,720 button mappings, legacy settings, and all 16 rotation previews")

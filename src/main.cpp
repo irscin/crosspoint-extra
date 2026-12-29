@@ -49,11 +49,14 @@
 #include "MappedInputManager.h"
 #include "OpdsServerStore.h"
 #include "OpdsTokenStore.h"
+#include "QuickActions.h"
 #include "RecentBooksStore.h"
 #include "SdCardFontSystem.h"
 #include "WifiCredentialStore.h"
 #include "activities/Activity.h"
 #include "activities/ActivityManager.h"
+#include "activities/network/NetworkModeSelectionActivity.h"
+#include "activities/util/QuickActionsActivity.h"
 #include "activities/settings/SdFirmwareUpdateActivity.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
@@ -995,6 +998,85 @@ void setup() {
   allowSleepAt = millis() + (isSilentReboot ? 0 : 2000);
 }
 
+// Quick Actions menu: runs one picked action on the screen in front (the menu has already closed).
+// Reader actions go through the same path as the Home key's, so they behave exactly like it.
+void quickactions::run(const uint8_t id) {
+  using namespace quickactions;
+  const auto raise = [](const HomeButtonAction action) { mappedInputManager.requestHomeAction(action); };
+  switch (id) {
+    case SLEEP:
+      enterDeepSleep();
+      break;
+    case REFRESH:
+      raise(HomeButtonAction::Refresh);
+      break;
+    case NEXT_PAGE:
+      activityManager.remoteTurn(true, false);
+      break;
+    case PREV_PAGE:
+      activityManager.remoteTurn(false, false);
+      break;
+    case FOOTNOTES:
+      raise(HomeButtonAction::Footnotes);
+      break;
+    case BOOKMARK:
+      raise(HomeButtonAction::Bookmark);
+      break;
+    case SYNC_PROGRESS:
+      raise(HomeButtonAction::Sync);
+      break;
+    case LOOKUP:
+      raise(HomeButtonAction::Dictionary);
+      break;
+    case CLIPPING:
+      raise(HomeButtonAction::CreateClipping);
+      break;
+    case TILT_PAGE_TURN: {
+      static uint8_t lastOn = 1;
+      if (SETTINGS.tiltPageTurn) lastOn = SETTINGS.tiltPageTurn;
+      SETTINGS.tiltPageTurn = SETTINGS.tiltPageTurn ? 0 : lastOn;
+      SETTINGS.saveToFile();
+      break;
+    }
+    case FILE_TRANSFER:
+      activityManager.goToFileTransfer();
+      break;
+    case JOIN_NETWORK:
+      activityManager.goToFileTransfer(static_cast<int>(NetworkMode::JOIN_NETWORK));
+      break;
+    case CALIBRE:
+      activityManager.goToFileTransfer(static_cast<int>(NetworkMode::CONNECT_CALIBRE));
+      break;
+    case HOTSPOT:
+      activityManager.goToFileTransfer(static_cast<int>(NetworkMode::CREATE_HOTSPOT));
+      break;
+    case BROWSE_FILES:
+      activityManager.goToFileBrowser();
+      break;
+    case FRONTLIGHT:
+      toggleFrontlight();
+      break;
+    default:
+      break;
+  }
+}
+
+// Holding Back on Home or in an EPUB opens the Quick Actions menu; what it picked runs once it has closed.
+static void handleQuickActions() {
+  const bool home = activityManager.isForegroundNamed("Home");
+  const bool book = activityManager.isForegroundEpubPage();
+  if (quickactions::pending != quickactions::NONE) {
+    // Wait for the menu to close and the screen underneath to finish repainting.
+    if ((!home && !book) || RenderLock::peek()) return;
+    quickactions::run(std::exchange(quickactions::pending, quickactions::NONE));
+    return;
+  }
+  if ((!home && !book) || !quickactions::anyConfigured()) return;
+  if (!mappedInputManager.wasLongPressed(MappedInputManager::Button::Back, 1000)) return;
+  if (quickactions::configured(book).empty()) return;
+  activityManager.pushActivity(std::make_unique<QuickActionsActivity>(renderer, mappedInputManager, book));
+}
+
 #ifdef CROSSPOINT_SERIAL_TEST_HOOKS
 static bool parseSerialNumber(const char* start, const char* end, long& value) {
   char* next;
@@ -1324,6 +1406,8 @@ void loop() {
   if (gpio.wasUsbStateChanged() && !activityManager.isReaderActivity()) {
     activityManager.requestUpdate();
   }
+
+  handleQuickActions();
 
   const unsigned long activityStartTime = millis();
   activityManager.loop();

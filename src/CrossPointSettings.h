@@ -317,6 +317,14 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t sideButtonLayout = PREV_NEXT;
   uint8_t frontButtonFollowOrientation = 0;
   uint8_t sideButtonFollowOrientation = 0;
+  // Swaps the two side buttons everywhere: menus and lists (Up/Down) and reader page turns.
+  uint8_t sideButtonsSwapped = 0;
+  // Quick Actions menu slots: each holds a quickactions::Id (0 = empty).
+  uint8_t quickAction1 = 0;
+  uint8_t quickAction2 = 0;
+  uint8_t quickAction3 = 0;
+  uint8_t quickAction4 = 0;
+  uint8_t quickAction5 = 0;
   // Front button remap (logical -> hardware)
   // Used by MappedInputManager to translate logical buttons into physical front buttons.
   uint8_t frontButtonBack = FRONT_HW_BACK;
